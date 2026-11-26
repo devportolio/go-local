@@ -10,6 +10,7 @@ cd ~/gowish/gowish-api-v2
 go-local wishlists search     # gateway + wishlists + search on this Mac
 go-local wishlists            # gateway + wishlists
 go-local search --debug=wishlists   # wishlists with the debugger, search as usual
+go-local --exclude=wishlists  # wishlists is yours to start (yarn start:debug); go-local prints the command
 go-local wishlists --go-debug=gateway   # record the gateway's requests too
 go-local                      # the gateway only; every subgraph from devx
 go-local --port=4800 search   # the page on another port (default 4700)
@@ -47,8 +48,25 @@ and uses no fixed port). `console.log('godebug', value)` works as with go-debug.
 those services as `yarn start:debug` does, and adds them to the run.
 Each gets its own debugger port, from 9229 up (`yarn start:debug` always takes 9229, so two would
 clash); go-local prints it when the service starts, and the page shows it. Attach VS Code,
-WebStorm or `chrome://inspect` to `127.0.0.1:<port>`. A restart keeps the port. Their requests are
-recorded as usual.
+WebStorm or `chrome://inspect` to `127.0.0.1:<port>`; in VS Code, gowish-api-v2's **Attach NestJS
+WS** configuration attaches to 9229 and reattaches after each rebuild. OpenIDEA imports the same
+configuration from `.vscode/launch.json` (it uses VS Code's JavaScript debugger), so it works
+there too. A restart keeps the port.
+Their requests are recorded as usual.
+
+**Starting a service yourself.** `--exclude=wishlists` (or `--exclude=wishlists,search`) keeps
+wishlists in the run (the gateway points at it on `127.0.0.1:3030`) but leaves starting it to you,
+for example to run it in your own terminal or from your editor. go-local prints the command, and
+the Services page shows it with a Copy button:
+
+```bash
+NODE_OPTIONS='--require "<go-local>/preload/defaults.cjs" --require "<go-local>/capture/register.cjs"' yarn start:debug wishlists
+```
+
+That is `yarn start:debug wishlists` with go-local's two preloads, so it gets go-local's port and
+`NODE_ENV=local` and is recorded, with no `.env` (a plain `yarn start:debug wishlists` would take
+OpenBao's port 3000). go-local starts the gateway once it answers, however long that takes. A
+service can be in `--debug` or `--exclude`, not both, and the gateway is always go-local's.
 
 ## Preview
 
@@ -84,8 +102,10 @@ recorded.
    password dialog).
 3. Starts the services you named together, each with `yarn start:dev <name>` (with the
    debugger for `--debug`) and the recorder loaded (the gateway only with `--go-debug=gateway`).
-4. Starts the gateway once their subgraphs answer, with those subgraphs on `127.0.0.1:<port>`
-   and every other one at its devx address. It reads their schemas from your Mac straight away.
+   Services in `--exclude` are left to you: it prints the command to start them yourself.
+4. Starts the gateway once their subgraphs answer (yours from `--exclude` too, however long that
+   takes), with those subgraphs on `127.0.0.1:<port>` and every other one at its devx address. It
+   reads their schemas from your Mac straight away.
 
 ## The page
 
@@ -119,8 +139,10 @@ still waiting for an answer.
   each (`$ yarn start:dev gateway`, or for `--debug` `$ yarn with-secrets --service wishlists nest
   start wishlists --debug 9229 --watch` with "debugger on 127.0.0.1:9229"), whether they are
   recorded, **Restart** (also brings back one that crashed) and **Logs**; the subgraphs that come
-  from devx; and the recorder, with **Delete recorded requests**. To run another service here, stop
-  go-local and start it with that name.
+  from devx; and the recorder, with **Delete recorded requests**. A service from `--exclude` shows
+  "Start it yourself" with its command and **Copy** until it answers, then "Running (yours)"; its
+  logs and restarts stay in your own terminal. To run another service here, stop go-local and
+  start it with that name.
 - **Tunnel**: the Mac setup, the tunnel (stop, restart), the data stores, and a check that calls
   every subgraph and data store from your Mac. Each data store unfolds to show the OpenBao
   variables that point at it (with the database each one uses), which services use them (this
@@ -239,6 +261,9 @@ anything, then shows each command as it runs:
   in order; a second Ctrl-C stops everything at once. If go-local still ends abruptly (a closed
   terminal tab), the next go-local stops the tunnel it left behind and starts
   its own.
+- **Services you start yourself** (`--exclude`) get the same two preloads through the
+  `NODE_OPTIONS` in the printed command; the defaults preload then uses go-local's built-in
+  defaults (`lib/defaults.cjs`), so your own run matches go-local's. go-local never stops them.
 - **The page** is served on 127.0.0.1 only; only the page itself can restart things or delete
   recordings. It loads nothing from the internet.
 

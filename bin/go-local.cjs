@@ -6,6 +6,7 @@
 //   cd ~/gowish/gowish-api-v2
 //   go-local wishlists search     # gateway + wishlists + search here
 //   go-local search --debug=wishlists   # wishlists with the debugger (yarn start:debug), search as usual
+//   go-local --exclude=wishlists  # wishlists is yours to start; go-local prints the command
 //   go-local                      # gateway here, every subgraph from devx
 //   go-local --port=4800 search   # the page on another port (default 4700)
 //
@@ -13,12 +14,15 @@
 // queries, HTTP calls and console output. Ctrl-C stops go-local and everything it started.
 const { findApiDir, loadServices } = require('../lib/project.cjs');
 
-const USAGE = `Usage: go-local [--port=4700] [--debug=service,...] [--go-debug=gateway] [service ...]
+const USAGE = `Usage: go-local [--port=4700] [--debug=service,...] [--exclude=service,...] [--go-debug=gateway] [service ...]
        go-local install     install or set up what go-local needs (asks first)
        go-local uninstall   remove go-local's setup from this Mac (asks first)
 Run it from your gowish-api-v2 folder. The gateway and the services you name run on this Mac;
 every other subgraph comes from devx. --debug runs those services with the debugger (as
 yarn start:debug), each on its own port from 9229; they join the run, no need to name them twice.
+--exclude: those services are part of the run, but you start them yourself in another terminal;
+go-local prints the command (yarn start:debug with go-local's port and recorder) and starts the
+gateway once they answer.
 Every service of the run except the gateway has its requests recorded (queries, HTTP calls,
 console.log('godebug', ...)); --go-debug=gateway records the gateway too.
 Ctrl-C stops go-local and everything it started.
@@ -47,6 +51,7 @@ if (command === 'install' || command === 'uninstall') {
 let port = 4700;
 const names = [];
 const debugNames = [];
+const excludeNames = [];
 const goDebugExtra = [];
 for (const arg of process.argv.slice(2)) {
   if (arg === '--help' || arg === '-h') {
@@ -61,6 +66,13 @@ for (const arg of process.argv.slice(2)) {
       process.exit(2);
     }
     for (const name of list) if (!debugNames.includes(name)) debugNames.push(name);
+  } else if (arg.startsWith('--exclude=')) {
+    const list = arg.slice('--exclude='.length).split(',').filter(Boolean);
+    if (!list.length) {
+      fail('--exclude needs service names, e.g. --exclude=wishlists or --exclude=wishlists,search');
+      process.exit(2);
+    }
+    for (const name of list) if (!excludeNames.includes(name)) excludeNames.push(name);
   } else if (arg.startsWith('--go-debug=')) {
     const list = arg.slice('--go-debug='.length).split(',').filter(Boolean);
     if (!list.length || list.some((name) => name !== 'gateway')) {
@@ -82,7 +94,16 @@ if (!apiDir) {
   process.exit(1);
 }
 
-for (const name of debugNames) if (!names.includes(name)) names.push(name); // debug services join the run
+if (excludeNames.includes('gateway')) {
+  fail('go-local always runs the gateway itself (it points it at this run\'s services). Leave gateway out of --exclude.');
+  process.exit(2);
+}
+const both = debugNames.filter((name) => excludeNames.includes(name));
+if (both.length) {
+  fail(`${both.join(', ')} is in both --debug and --exclude. Use --debug to have go-local run it with the debugger, or --exclude to start it yourself (with yarn start:debug).`);
+  process.exit(2);
+}
+for (const name of [...debugNames, ...excludeNames]) if (!names.includes(name)) names.push(name); // they join the run
 
 const available = loadServices(apiDir).map((service) => service.name).filter((name) => name !== 'gateway');
 const unknown = names.filter((name) => name !== 'gateway' && !available.includes(name));
@@ -95,7 +116,7 @@ if (unknown.length) {
 
 const { App } = require('../lib/app.cjs');
 const { createServer } = require('../lib/server.cjs');
-const app = new App({ apiDir, port, names, debugNames, goDebugExtra });
+const app = new App({ apiDir, port, names, debugNames, excludeNames, goDebugExtra });
 const server = createServer(app);
 const url = `http://127.0.0.1:${port}`;
 
@@ -119,6 +140,10 @@ server.listen(port, '127.0.0.1', () => {
   const recorded = app.runNames.filter((name) => app.records(name));
   const note = goDebugExtra.includes('gateway') ? '' : c.dim(' (the gateway too: --go-debug=gateway)');
   console.log(`  Recording requests of: ${recorded.length ? list(recorded) : c.dim('nothing in this run')}${note}`);
+  if (excludeNames.length) {
+    console.log(`  Yours to start: ${list(excludeNames)}. ${c.dim('go-local starts the gateway once they answer. In another terminal, in this folder:')}`);
+    for (const name of excludeNames) console.log(`    ${c.cyan(app.ownCommand(name))}`);
+  }
   console.log(c.dim(`  Project: ${apiDir}`));
   console.log(c.dim('  Cmd-click the link to open it. Ctrl-C stops go-local and everything it started.'));
   console.log('');

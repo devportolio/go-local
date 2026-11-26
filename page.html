@@ -1242,7 +1242,7 @@ const SERVICE_TEXT = { running: 'Running', starting: 'Starting', restarting: 'Re
 const TUNNEL_TEXT = { running: 'Running', starting: 'Starting', stopping: 'Stopping', restarting: 'Restarting', stopped: 'Stopped', failed: 'Stopped by itself', other: 'Other setup running', degraded: 'Port 80 missing', unknown: 'Waiting' };
 function loading(title) { return [pageHead(title, null), el('div', { class: 'panel empty' }, 'Loading…')]; }
 function recordingCell(service) {
-  if (!service.records) return el('span', { class: 'muted', title: 'Start go-local with --go-debug=gateway to record the gateway too' }, 'off · ', el('code', {}, '--go-debug=gateway'));
+  if (!service.records) return el('span', { class: 'muted', style: 'white-space:nowrap', title: 'Start go-local with --go-debug=gateway to record the gateway too' }, 'off · ', el('code', { style: 'white-space:nowrap' }, '--go-debug=gateway'));
   if (service.recording) {
     const count = feed ? feed.requests.filter((r) => (r.services || [r.service]).includes(service.name)).length : 0;
     return el('span', {}, el('span', { class: 'ok', style: 'font-weight:600' }, '● recording'), count ? [' · ', el('button', { type: 'button', class: 'linkish', onclick: () => showRequestsOf(service.name) }, plural(count, 'request', 'requests'))] : null);
@@ -1250,7 +1250,23 @@ function recordingCell(service) {
   if (service.managed) return el('span', { class: 'muted' }, service.status === 'running' ? 'not connected' : 'starts with it');
   return el('span', { class: 'muted' }, '—');
 }
+// A service you start yourself (--exclude): the command to run, or who runs it.
+function ownCommandBox(service) {
+  return el('div', { class: 'env-lines' }, el('pre', { class: 'box' }, service.ownCommand), copyButton(() => service.ownCommand, 'Copy the command'));
+}
+function excludedRow(service) {
+  const up = service.status === 'external';
+  return el('tr', {},
+    el('td', {}, el('span', { class: 'status st-' + (up ? 'running' : 'starting') }, el('span', { class: 'dot' }), up ? 'Running (yours)' : 'Start it yourself')),
+    el('td', {}, el('div', { class: 'name' }, service.name),
+      up ? el('div', { class: 'detail mono' }, 'started by you: ' + service.owner.command + ' (pid ' + service.owner.pid + ')')
+        : [el('div', { class: 'detail' }, 'Yours to start (--exclude). In another terminal, in gowish-api-v2, run this: it is yarn start:debug with go-local\'s port, NODE_ENV and recorder.'), ownCommandBox(service)]),
+    el('td', { class: 'mono' }, ':' + service.port),
+    el('td', {}, recordingCell(service)),
+    el('td', {}, el('div', { class: 'row-actions' }, el('span', { class: 'muted', style: 'font-size:12px;white-space:nowrap' }, 'logs in your terminal'))));
+}
 function serviceRow(service) {
+  if (service.excluded) return excludedRow(service);
   const busy = state.busy[service.name];
   const status = busy || service.status;
   let detail;
@@ -1554,11 +1570,21 @@ function renderBanners() {
   if (state.mac && !state.mac.ready && currentRoute().key !== 'tunnel') {
     items.push(banner('warn', 'Your Mac needs its once-per-boot setup (Set up on the Tunnel page, or go-local install in a terminal). go-local starts the services as soon as it is done.', [button('Go to setup', () => go('/tunnel'), { primary: true, small: true })]));
   }
+  const yours = state.services.filter((service) => service.excluded && service.status !== 'external');
+  if (yours.length) {
+    items.push(banner('warn', 'Start ' + yours.map((service) => service.name).join(', ') + ' yourself (--exclude). go-local starts the gateway once ' + (yours.length > 1 ? 'they answer' : 'it answers') + '.', [
+      yours.length === 1 && copyButton(() => yours[0].ownCommand, 'Copy the command to run it'),
+      currentRoute().key !== 'services' && button('Show the command', () => go('/services'), { small: true }),
+    ].filter(Boolean)));
+  }
   if (state.phase.state === 'failed') items.push(banner('bad', 'Could not start everything: ' + state.phase.message, [button('Try again', () => act('/run/retry'), { primary: true, small: true })]));
   if (state.tunnel.status === 'other' || state.tunnel.status === 'degraded') items.push(banner('bad', state.tunnel.message));
   $('#banners').replaceChildren(...items);
 }
-const serviceStatusClass = (service) => (state.busy[service.name] ? 'busy' : service.status);
+const serviceStatusClass = (service) => {
+  if (service.excluded) return service.status === 'external' ? 'running' : 'starting';
+  return state.busy[service.name] ? 'busy' : service.status;
+};
 function renderRail() {
   if (!state) return;
   $('#project').textContent = state.apiDir;
@@ -1566,7 +1592,7 @@ function renderRail() {
   $('#rail-services').replaceChildren(...state.services.map((service) => el('button', {
     type: 'button',
     class: 'rail-svc',
-    title: (SERVICE_TEXT[state.busy[service.name] || service.status] || service.status) + (service.recording ? ', recording. Show its requests.' : '. Show its requests.'),
+    title: (service.excluded ? (service.status === 'external' ? 'Running (yours)' : 'Yours to start') : SERVICE_TEXT[state.busy[service.name] || service.status] || service.status) + (service.recording ? ', recording. Show its requests.' : '. Show its requests.'),
     onclick: () => showRequestsOf(service.name),
   }, el('span', { class: 'dot st-' + serviceStatusClass(service) }), service.name, service.recording && el('span', { class: 'rec' }, 'rec'), el('span', { class: 'port' }, ':' + service.port))));
   const earlier = state.recorder.services.filter((entry) => !state.services.some((service) => service.name === entry.service));
