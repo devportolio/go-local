@@ -1,0 +1,29 @@
+{
+  "name": "@gowish/go-local",
+  "version": "0.1.0",
+  "description": "go-local: run gowish-api-v2's services on your Mac against devx from one page: the services you name, a tunnel for every other subgraph and data store, logs, and every request with its queries, HTTP calls and console output",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/devportolio/go-local.git"
+  },
+  "bin": {
+    "go-local": "bin/go-local.cjs"
+  },
+  "files": [
+    "bin",
+    "capture",
+    "docs",
+    "lib",
+    "preload",
+    "tunnel",
+    "page.html",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "registry": "https://europe-west1-npm.pkg.dev/gowish-devx/npm-packages/"
+  }
+}

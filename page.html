@@ -1,0 +1,1763 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>go-local</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%237c69f5'/%3E%3Cpath d='M9 10.5l5.5 5.5L9 21.5' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M17.5 22h6' stroke='%23fff' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{document.documentElement.dataset.theme=JSON.parse(localStorage.getItem('go-local.theme'))||'dark';}catch(e){}</script>
+<style>
+  /* Midnight (dark) is the default; light is one click away in the bar. */
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e15; --bar: #0f131c; --panel: #121723; --panel-2: #171d2b; --hover: #1a2131;
+    --line: #212a3b; --line-2: #2c364b; --code: #0d1119;
+    --fg: #e5e9f2; --fg-2: #b7bfd0; --muted: #7f899e;
+    --accent: #9584ff; --accent-fg: #0b0e15;
+    --green: #3fd59b; --orange: #f6b23c; --red: #f77b7b; --blue: #64a8ff; --purple: #b99bff; --gray: #8a93a8;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f4f5f9; --bar: #ffffff; --panel: #ffffff; --panel-2: #f5f6fa; --hover: #eff1f7;
+    --line: #e3e6ee; --line-2: #d3d8e3; --code: #f6f7fb;
+    --fg: #151a26; --fg-2: #3c4559; --muted: #626c82;
+    --accent: #6a4ef0; --accent-fg: #ffffff;
+    --green: #0a7f57; --orange: #a66300; --red: #d0343f; --blue: #2460d0; --purple: #7a3fe2; --gray: #687083;
+    --shadow: 0 12px 32px rgba(20, 26, 38, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--bg); color: var(--fg); font: 13px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+  [hidden] { display: none !important; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .mono, code, pre, kbd { font-family: var(--mono); }
+  code { font-size: 12px; background: var(--panel-2); border: 1px solid var(--line); padding: 0 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  pre { margin: 0; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  kbd { font-size: 10.5px; color: var(--muted); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; line-height: 16px; }
+  svg.icon { width: 16px; height: 16px; flex: none; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .muted { color: var(--muted); }
+  .ok, .better, .committed { color: var(--green); }
+  .warn, .unfinished { color: var(--orange); }
+  .bad, .worse, .rolled { color: var(--red); }
+  .c-green { --c: var(--green); } .c-orange { --c: var(--orange); } .c-red { --c: var(--red); }
+  .c-blue { --c: var(--blue); } .c-purple { --c: var(--purple); } .c-gray { --c: var(--gray); }
+
+  /* ---- menu bar ---- */
+  .bar { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; gap: 10px 12px; min-height: 52px; padding: 8px 14px; background: var(--bar); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 9px; color: var(--fg); font-weight: 700; font-size: 14.5px; letter-spacing: -0.01em; flex: none; }
+  .brand:hover { text-decoration: none; }
+  .mark { width: 24px; height: 24px; border-radius: 7px; background: var(--accent); color: var(--accent-fg); display: grid; place-items: center; }
+  .mark svg { width: 15px; height: 15px; stroke-width: 2.4; }
+  .project { color: var(--muted); font: 11.5px var(--mono); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .search { flex: 1 1 260px; max-width: 460px; display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px; margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+  .search:focus-within { border-color: var(--accent); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--fg); font: inherit; }
+  .search input:disabled { cursor: default; }
+  .search input::-webkit-search-cancel-button { display: none; }
+  .tools { display: flex; align-items: center; gap: 6px; flex: none; }
+  .btn { height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); font: 600 12.5px var(--sans); cursor: pointer; white-space: nowrap; text-decoration: none; }
+  .btn:hover:not(:disabled) { background: var(--hover); text-decoration: none; }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--fg)); }
+  .btn.ghost { background: none; border-color: transparent; color: var(--fg-2); }
+  .btn.ghost:hover:not(:disabled) { background: var(--hover); color: var(--fg); }
+  .btn.square { width: 30px; padding: 0; justify-content: center; }
+  .btn.small { height: 26px; padding: 0 8px; font-size: 12px; }
+  .live .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: live 2s infinite; }
+  .live[aria-pressed="true"] .pulse { background: var(--gray); animation: none; }
+  .live.offline .pulse { background: var(--red); animation: none; }
+  @keyframes live { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--green) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+
+  /* ---- rail ---- */
+  .layout { display: grid; grid-template-columns: 228px minmax(0, 1fr); }
+  .rail { position: sticky; top: 52px; height: calc(100vh - 52px); overflow: auto; display: flex; flex-direction: column; gap: 20px; padding: 14px 10px; background: var(--bar); border-right: 1px solid var(--line); }
+  .nav { display: grid; gap: 2px; }
+  .nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 7px; color: var(--fg-2); font-weight: 500; }
+  .nav a:hover { background: var(--hover); color: var(--fg); text-decoration: none; }
+  .nav a[aria-current="page"] { background: color-mix(in srgb, var(--accent) 15%, transparent); color: var(--fg); }
+  .nav a[aria-current="page"] svg { color: var(--accent); }
+  .nav .count { margin-left: auto; font: 500 11px var(--mono); color: var(--muted); }
+  .nav .dot { margin-left: auto; }
+  .nav .sep { margin: 12px 10px 4px; font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .rail-title { padding: 0 10px 6px; font: 600 10.5px var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+  .rail-svc { display: flex; align-items: center; gap: 8px; width: 100%; padding: 5px 10px; border: 0; border-radius: 6px; background: none; color: var(--fg-2); font: 12.5px var(--mono); text-align: left; cursor: pointer; }
+  .rail-svc:hover { background: var(--hover); color: var(--fg); }
+  .rail-svc .rec { margin-left: auto; font: 600 9.5px var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: var(--red); display: flex; align-items: center; gap: 4px; }
+  .rail-svc .rec::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red); }
+  .rail-svc .port { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .rail-svc .rec + .port { margin-left: 6px; }
+  .rail-foot { margin-top: auto; display: grid; gap: 4px; padding: 10px; border-top: 1px solid var(--line); }
+  .health { display: flex; align-items: center; gap: 8px; color: var(--fg-2); font-size: 12px; }
+  .health:hover { color: var(--fg); text-decoration: none; }
+  .health b { font-weight: 500; color: var(--muted); min-width: 58px; }
+
+  /* ---- page ---- */
+  main { min-width: 0; padding: 18px 22px 64px; }
+  .page { max-width: 1280px; margin: 0 auto; display: grid; gap: 14px; }
+  #view { display: grid; gap: 14px; min-width: 0; }
+  #banners { display: grid; gap: 8px; }
+  #banners:empty { display: none; }
+  .page-head { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 16px; }
+  .page-head h1 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
+  .page-head p { margin: 2px 0 0; color: var(--muted); }
+  .page-head .grow { flex: 1 1 320px; min-width: 0; }
+  .back { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-weight: 500; width: fit-content; max-width: 100%; overflow-wrap: anywhere; }
+  .back:hover { color: var(--fg); text-decoration: none; }
+  .banner { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--c) 9%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--line)); }
+  .banner p { margin: 0; flex: 1 1 360px; min-width: 0; }
+  .banner .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+  .banner.warn { --c: var(--orange); } .banner.bad { --c: var(--red); } .banner.info { --c: var(--blue); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+  .panel > header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+  .panel > header h2 { margin: 0; font-size: 13.5px; font-weight: 600; }
+  .panel > header .note { color: var(--muted); }
+  .panel > header .spacer { flex: 1; }
+  .panel > header:last-child { border-bottom: 0; }
+  .panel .body { padding: 12px 16px; display: grid; gap: 10px; }
+  .panel .body p { margin: 0; }
+  .pad { padding: 14px 16px; }
+  .panel h2 { font-size: 13.5px; margin: 0 0 10px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+  .empty { padding: 36px 16px; text-align: center; color: var(--muted); }
+  .empty b { display: block; color: var(--fg); font-size: 14px; margin-bottom: 4px; }
+  .box { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; overflow: auto; max-height: 560px; }
+
+  /* ---- entries (the feed, console output) ---- */
+  .entries { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .entry { border-left: 3px solid var(--c, var(--gray)); border-bottom: 1px solid var(--line); }
+  .entry:last-child { border-bottom: 0; }
+  .entry.fresh { animation: fresh 1.8s ease-out; }
+  @keyframes fresh { from { background: color-mix(in srgb, var(--c) 16%, transparent); } to { background: transparent; } }
+  .entry-head { display: flex; align-items: center; gap: 6px 12px; min-height: 40px; padding: 6px 12px 6px 11px; color: inherit; }
+  .entry-head:has(> .entry-toggle:hover) { background: var(--hover); }
+  .entry-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .entry-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; }
+  .chev { width: 10px; flex: none; color: var(--muted); font-size: 11px; }
+  .label { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 5px; font: 600 11px/1 var(--sans); background: color-mix(in srgb, var(--c, var(--gray)) 16%, transparent); color: var(--c, var(--gray)); }
+  .entry-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .entry-title.mono { font-size: 12.5px; }
+  .entry-side { flex: none; display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+  .entry-side time { font-family: var(--mono); }
+  .entry-side .origin { font-family: var(--mono); max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .entry-side .op { max-width: 220px; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono); }
+  .entry-body { padding: 0 14px 12px 36px; display: grid; gap: 8px; }
+  .cleared { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 8px 14px; color: var(--muted); font-size: 12px; border-bottom: 1px dashed var(--line-2); }
+  .cleared:last-child { border-bottom: 0; }
+  .linkish { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+  .linkish:hover { text-decoration: underline; }
+
+  /* ---- tags ---- */
+  .tag { flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 5px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg-2); font: 500 11.5px var(--mono); white-space: nowrap; vertical-align: middle; }
+  .tag.svc { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); border-color: transparent; }
+  .tag.ok, .tag.warn, .tag.bad { border-color: transparent; }
+  .tag.ok { background: color-mix(in srgb, var(--green) 14%, transparent); }
+  .tag.warn { background: color-mix(in srgb, var(--orange) 14%, transparent); }
+  .tag.bad { background: color-mix(in srgb, var(--red) 14%, transparent); }
+
+  /* ---- tables ---- */
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  thead th { font: 600 10.5px var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  tbody tr:last-child td { border-bottom: 0; }
+  th.n, td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  td.t { font: 12px var(--mono); color: var(--muted); white-space: nowrap; }
+  td.q { width: 100%; max-width: 0; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: var(--hover); }
+  tr.stripe > td:first-child { box-shadow: inset 3px 0 0 var(--c, var(--gray)); }
+  tr.picked td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+  tr.fresh td { animation: fresh 1.8s ease-out; }
+  td.pick { width: 1%; white-space: nowrap; }
+  td.pick input { margin: 0; accent-color: var(--accent); cursor: pointer; }
+  .ord { margin-left: 5px; font: 600 10.5px var(--mono); color: var(--accent); }
+  .req-name { font: 12.5px var(--mono); color: var(--fg); }
+  .req-name:hover { text-decoration: underline; }
+
+  /* ---- request detail ---- */
+  .req-head { display: grid; gap: 10px; }
+  .req-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+  .req-title h1 { margin: 0; font: 600 18px var(--mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stat { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .stat .k { font: 600 10.5px var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .stat .v { font: 600 18px var(--sans); font-variant-numeric: tabular-nums; }
+  .stat .x { color: var(--muted); font-size: 12px; }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; border-bottom: 1px solid var(--line); }
+  .tabs button { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: 600 12.5px var(--sans); cursor: pointer; white-space: nowrap; }
+  .tabs button:hover { color: var(--fg); }
+  .tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+  .tabs .n { font: 500 11px var(--mono); background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 0 6px; }
+  .lead { margin: 0; color: var(--muted); }
+  .flow { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 16px; }
+  .step { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 12px; padding: 8px 0; }
+  .step > .ico { grid-row: span 2; }
+  .step:not(:last-child)::after { content: ""; position: absolute; left: 15.5px; top: 44px; bottom: -4px; width: 1px; background: var(--line-2); }
+  .ico { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: var(--panel-2); border: 1px solid var(--line); color: var(--muted); }
+  .ico svg { width: 16px; height: 16px; }
+  .ico.accent { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .ico.ok { color: var(--green); } .ico.bad { color: var(--red); }
+  .step .role { font: 600 10.5px var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .step .what { min-width: 0; }
+  .flow .step { padding: 14px 0; }
+  .flow .step:not(:last-child)::after { top: 50px; bottom: -8px; }
+  .flow .title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .flow .title small { font-size: 12px; font-weight: 600; }
+  .sub { color: var(--muted); overflow-wrap: anywhere; }
+  .fields { display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 10px; }
+  .fields .k { display: block; font: 600 10.5px var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .fields .v { font-weight: 600; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .fields.top { margin-top: 0; }
+  .bar-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .check { display: inline-flex; align-items: center; gap: 6px; color: var(--fg-2); cursor: pointer; }
+  .check input { accent-color: var(--accent); margin: 0; }
+  .qrow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .qline { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); }
+  .qtoggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .qplace { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; margin-top: 3px; font: 11.5px var(--mono); color: var(--muted); }
+  .qplace.in { padding-left: 18px; }
+  .qplace .fn { color: var(--fg-2); }
+  .qfull { margin: 8px 0; }
+  .sublabel { margin: 12px 0 6px; font: 600 10.5px var(--sans); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted); }
+  .exec { border-top: 1px dashed var(--line); padding: 8px 0; display: grid; gap: 6px; }
+  .via { margin-left: 8px; font-family: var(--mono); }
+  .qpick { max-width: 260px; height: 26px; font: 12px var(--mono); border-radius: 6px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); }
+  .paths { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .path { padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .path .calls { font-weight: 600; margin-bottom: 4px; }
+  .path .calls span { color: var(--muted); font-weight: 400; }
+  .path .fn { font: 600 12px var(--mono); overflow-wrap: anywhere; }
+  .path .file { font: 11.5px var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .path .note { color: var(--accent); font-size: 12px; }
+  table.qtable td { vertical-align: top; }
+  table.qtable td.n { padding-top: 11px; }
+  tr.txhead td { background: var(--panel-2); color: var(--fg-2); font-size: 12px; font-weight: 600; }
+  tr.intx > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .txstrip { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .copy { flex: none; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel-2); color: var(--fg-2); font: 600 11.5px var(--sans); cursor: pointer; }
+  .copy svg { width: 13px; height: 13px; }
+  .copy:hover { color: var(--fg); background: var(--hover); }
+  .copy.done { color: var(--green); } .copy.failed { color: var(--red); }
+  .headline { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  dl.headers { margin: 0; display: grid; grid-template-columns: minmax(140px, max-content) minmax(0, 1fr); }
+  dl.headers dt, dl.headers dd { margin: 0; padding: 6px 14px; border-bottom: 1px solid var(--line); font: 12px var(--mono); overflow-wrap: anywhere; }
+  dl.headers dt { color: var(--muted); }
+
+  /* ---- values (console output) ---- */
+  .vals { padding: 8px 10px; background: var(--code); border: 1px solid var(--line); border-radius: 8px; font: 12px/1.6 var(--mono); overflow: auto; max-height: 560px; }
+  .vnode > summary { cursor: pointer; list-style: none; }
+  .vnode > summary::-webkit-details-marker { display: none; }
+  .vnode > summary::before { content: "▸"; display: inline-block; width: 14px; color: var(--muted); }
+  .vnode[open] > summary::before { content: "▾"; }
+  .vnode > :not(summary) { margin-left: 14px; }
+  .vleaf { padding-left: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .vkey { color: var(--purple); }
+  .vstr { color: var(--green); }
+  .vnum { color: var(--orange); }
+  .vraw { color: var(--blue); }
+
+  /* ---- services, tunnel, logs ---- */
+  .status { display: inline-flex; align-items: center; gap: 7px; font-weight: 600; white-space: nowrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--gray)); flex: none; }
+  .st-running { --c: var(--green); } .st-starting, .st-busy { --c: var(--orange); } .st-crashed { --c: var(--red); }
+  .status.st-crashed { color: var(--red); }
+  .st-external { --c: var(--blue); } .st-stopped { --c: var(--gray); }
+  .st-starting .dot, .st-busy .dot, .dot.st-starting, .dot.st-busy { animation: blink 1.2s infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .name { font-weight: 600; }
+  .detail { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+  .detail.bad { color: var(--red); }
+  .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+  .names { display: flex; flex-wrap: wrap; gap: 6px; }
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .checks li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+  .checks .what { font-weight: 600; min-width: 160px; }
+  .conflicts { margin: 0; padding-left: 18px; color: var(--muted); }
+  .switch { min-width: 124px; justify-content: center; }
+  tr.store-open > td { background: var(--panel-2); padding: 0; }
+  .store-detail { padding: 6px 16px 16px 36px; display: grid; gap: 8px; }
+  .store-detail p { margin: 0; }
+  .store-detail .sublabel { margin: 8px 0 0; }
+  table.vars th, table.vars td { padding: 6px 10px 6px 0; background: none; }
+  .env-lines { display: flex; align-items: flex-start; gap: 8px; }
+  .env-lines pre { flex: 1; min-width: 0; }
+  ol.steps { margin: 4px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+  .switch[aria-checked="true"] { color: var(--green); }
+  .switch[aria-checked="false"] { color: var(--red); }
+  .log-bar { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+  .log-bar select { height: 30px; font: 12.5px var(--mono); border-radius: 7px; border: 1px solid var(--line-2); background: var(--panel-2); color: var(--fg); padding: 0 6px; }
+  .logpane { background: var(--code); border: 1px solid var(--line); border-radius: 10px; height: calc(100vh - 200px); min-height: 320px; overflow: auto; padding: 8px 0; font: 12px/1.5 var(--mono); }
+  .logline { padding: 0 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .logline time { color: var(--muted); margin-right: 10px; user-select: none; }
+  .logline.err { color: var(--red); }
+  .logline.go-local { color: var(--blue); }
+
+  #offline { position: sticky; top: 52px; z-index: 25; background: var(--red); color: #fff; text-align: center; padding: 6px 16px; font-weight: 600; }
+  #toast { position: fixed; right: 20px; bottom: 20px; z-index: 40; max-width: min(520px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 9px; background: var(--fg); color: var(--bg); box-shadow: var(--shadow); opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+  #toast.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .entry.fresh, tr.fresh td, .live .pulse, .st-starting .dot, .st-busy .dot, .dot.st-starting, .dot.st-busy { animation: none; }
+  }
+  @media (max-width: 1100px) { .project { display: none; } .entry-side .origin { display: none; } }
+  @media (max-width: 820px) {
+    .bar { position: static; flex-wrap: wrap; padding: 8px 16px; }
+    .search { order: 3; flex-basis: 100%; max-width: none; margin-left: 0; }
+    .tools { margin-left: auto; }
+    .kbd-hint, .tools .btn span:not(.pulse):not(#liveLabel) { display: none; }
+    #offline { top: 0; }
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .rail { position: static; height: auto; flex-direction: row; gap: 0; padding: 6px 12px; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+    .nav { display: flex; gap: 2px; }
+    .nav .sep, .rail-section, .rail-foot { display: none; }
+    .nav a { white-space: nowrap; }
+    main { padding: 14px 16px 48px; }
+    .entry-head { flex-wrap: wrap; }
+    .entry-toggle, .entry-main { flex-basis: calc(100% - 24px); }
+    .entry-side { flex: 1 1 auto; min-width: 0; padding-left: 20px; }
+    .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="/" data-link title="go-local: the requests of this run"><span class="mark" id="mark"></span>go-local</a>
+  <span class="project" id="project"></span>
+  <label class="search"><span id="searchIcon"></span><input id="search" type="search" spellcheck="false" autocomplete="off" aria-label="Filter"><kbd class="kbd-hint">/</kbd></label>
+  <div class="tools">
+    <button type="button" class="btn ghost live" id="live" aria-pressed="false"><span class="pulse"></span><span id="liveLabel">Live</span></button>
+    <button type="button" class="btn ghost" id="clearScreen" title="Clear the screen: hides what is listed now; nothing is deleted (⌘K)"><span id="clearIcon"></span><span>Clear</span><kbd class="kbd-hint">⌘K</kbd></button>
+    <button type="button" class="btn ghost square" id="theme"></button>
+  </div>
+</header>
+<div id="offline" hidden>go-local is not answering. Is it still running in your terminal? This page catches up by itself.</div>
+<div class="layout">
+  <nav class="rail" aria-label="go-local">
+    <div class="nav">
+      <a href="/requests" data-link data-nav="requests"><span data-icon="requests"></span>Requests<span class="count" id="count-requests"></span></a>
+      <a href="/console" data-link data-nav="console"><span data-icon="console"></span>Console<span class="count" id="count-console"></span></a>
+      <div class="sep">This run</div>
+      <a href="/services" data-link data-nav="services"><span data-icon="services"></span>Services<span class="dot" id="nav-services-dot" hidden></span></a>
+      <a href="/tunnel" data-link data-nav="tunnel"><span data-icon="tunnel"></span>Tunnel<span class="dot" id="nav-tunnel-dot" hidden></span></a>
+      <a href="/logs" data-link data-nav="logs"><span data-icon="logs"></span>Logs</a>
+    </div>
+    <div class="rail-section">
+      <div class="rail-title">On this Mac</div>
+      <div id="rail-services"></div>
+    </div>
+    <div class="rail-section" id="rail-saved-section" hidden>
+      <div class="rail-title">Recorded earlier</div>
+      <div id="rail-saved"></div>
+    </div>
+    <div class="rail-foot" id="rail-foot"></div>
+  </nav>
+  <main>
+    <div class="page">
+      <div id="banners"></div>
+      <div id="view"></div>
+    </div>
+  </main>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+'use strict';
+const API = '/go-local/api';
+const $ = (selector) => document.querySelector(selector);
+const saved = {
+  get(key, fallback) { try { const value = localStorage.getItem('go-local.' + key); return value === null ? fallback : JSON.parse(value); } catch (e) { return fallback; } },
+  set(key, value) { try { localStorage.setItem('go-local.' + key, JSON.stringify(value)); } catch (e) {} },
+};
+
+// ---- building nodes ----
+function el(tag, attrs, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs || {})) {
+    if (value === null || value === undefined || value === false) continue;
+    if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2), value);
+    else if (key === 'class') node.className = value;
+    else if (key === 'html') node.innerHTML = value;
+    else if (['checked', 'disabled', 'open', 'selected', 'value'].includes(key)) node[key] = value;
+    else node.setAttribute(key, value === true ? '' : String(value));
+  }
+  append(node, children);
+  return node;
+}
+function append(node, children) {
+  for (const child of children) {
+    if (child === null || child === undefined || child === false || child === true) continue;
+    if (Array.isArray(child)) append(node, child);
+    else node.append(child instanceof Node ? child : String(child));
+  }
+}
+const flat = (nodes) => [nodes].flat(Infinity).filter((node) => node !== null && node !== undefined && node !== false && node !== true);
+
+const STROKE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="icon">';
+const ICONS = {
+  mark: '<path d="M5 8l4 4-4 4"/><path d="M12 17h7"/>',
+  requests: '<path d="M7 7h12l-3-3"/><path d="M17 17H5l3 3"/>',
+  console: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7 9.5l3 2.5-3 2.5"/><path d="M13 15h4"/>',
+  services: '<rect x="4" y="4" width="16" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="16" height="6.5" rx="1.5"/><path d="M8 7.25h.01"/><path d="M8 16.75h.01"/>',
+  tunnel: '<path d="M3 19v-7a9 9 0 0 1 18 0v7"/><path d="M8 19v-6a4 4 0 0 1 8 0v6"/>',
+  logs: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
+  clear: '<circle cx="12" cy="12" r="8.5"/><path d="M6 18L18 6"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="M4.9 4.9l1.4 1.4"/><path d="M17.7 17.7l1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="M4.9 19.1l1.4-1.4"/><path d="M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  back: '<path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/>',
+  database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  received: '<path d="M12 4v10"/><path d="M8 10l4 4 4-4"/><path d="M5 19h14"/>',
+  sent: '<path d="M12 15V5"/><path d="M8 9l4-4 4 4"/><path d="M5 19h14"/>',
+  done: '<circle cx="12" cy="12" r="9"/><path d="M8.5 12.3l2.4 2.4 4.6-5"/>',
+  failed: '<circle cx="12" cy="12" r="9"/><path d="M9 9l6 6"/><path d="M15 9l-6 6"/>',
+  waiting: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5"/><path d="M12 16h.01"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+  repository: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+  resolver: '<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10"/><path d="M18 10c0 4-12 2-12 7"/>',
+  service: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/>',
+  code: '<path d="M9 8l-4 4 4 4"/><path d="M15 8l4 4-4 4"/>',
+};
+ICONS.controller = ICONS.resolver;
+const svg = (name) => STROKE + (ICONS[name] || ICONS.code) + '</svg>';
+function icon(name) { const holder = document.createElement('span'); holder.innerHTML = svg(name); return holder.firstChild; }
+
+// ---- state ----
+try { localStorage.removeItem('go-local.colors'); } catch (e) {}
+const ui = {
+  paused: false,
+  offline: { events: false, feed: false },
+  search: {},
+  open: new Set(),
+  tree: new Map(),
+  pick: new Map(),
+  logValues: new Map(),
+  details: new Map(),
+  selected: [],
+  grouped: true,
+  onlyChanged: false,
+  tab: 'overview',
+  clearedAt: saved.get('clearedAt', 0),
+  seen: new Set(),
+  seenReady: false,
+  signature: null,
+  shown: null,
+  after: null,
+};
+let state = null; // the run, from go-local's event stream
+let feed = null; // recorded requests and console output, and go-local's own events
+let stores = null;
+let checkResult = null;
+let checking = false;
+let removeConflicts = true;
+let logSource = null;
+
+// ---- small helpers ----
+const time = (value) => new Date(value).toLocaleTimeString([], { hour12: false });
+const ms = (value) => (value === null || value === undefined ? '–' : value + ' ms');
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+function clock(at) {
+  const d = new Date(at);
+  const two = (n) => String(n).padStart(2, '0');
+  return two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+}
+// Every word must be in the text; a word starting with - must not be.
+function matchText(search, text) {
+  const words = String(search || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const hay = String(text).toLowerCase();
+  return words.every((word) => (word.startsWith('-') ? word.length === 1 || !hay.includes(word.slice(1)) : hay.includes(word)));
+}
+// The gateway names each request it sends "<operation>__<service>__<step>".
+const clientOperation = (name) => String(name || '').replace(/__[A-Za-z0-9-]+__\d+$/, '');
+const requestLabel = (r) => r.operationName || r.url;
+const serviceTags = (r) => (r.services || [r.service]).map((name) => el('span', { class: 'tag svc' }, name));
+function link(path, text, cls) { return el('a', { href: path, 'data-link': '', class: cls }, text); }
+function statusTag(status, error) {
+  if (error) return el('span', { class: 'tag bad', title: error }, 'failed');
+  if (status === null || status === undefined) return el('span', { class: 'tag' }, 'pending');
+  return el('span', { class: 'tag ' + (status >= 500 ? 'bad' : status >= 400 ? 'warn' : 'ok') }, status);
+}
+function toast(text) {
+  const node = $('#toast');
+  node.textContent = text;
+  node.classList.add('show');
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => node.classList.remove('show'), 6000);
+}
+async function api(path) {
+  const res = await fetch(API + path, { cache: 'no-store' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+  return res.json();
+}
+async function post(path, body) {
+  const res = await fetch(API + path, { method: 'POST', headers: { 'content-type': 'application/json', 'x-go-local': '1' }, body: JSON.stringify(body || {}) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.status + ' ' + res.statusText);
+  return data;
+}
+async function act(path, body) {
+  try { return await post(path, body); } catch (error) { toast(error.message); return null; }
+}
+function button(label, onclick, options = {}) {
+  return el('button', { type: 'button', class: 'btn' + (options.primary ? ' primary' : '') + (options.small ? ' small' : ''), disabled: options.disabled, title: options.title, onclick }, label);
+}
+function pageHead(title, text, ...extra) {
+  return el('div', { class: 'page-head' }, el('div', { class: 'grow' }, el('h1', {}, title), text && el('p', {}, text)), extra);
+}
+function panel(title, note, actions, ...body) {
+  return el('section', { class: 'panel' }, el('header', {}, el('h2', {}, title), note && el('span', { class: 'note' }, note), el('span', { class: 'spacer' }), actions), body);
+}
+function backLink(path, text) { return el('a', { class: 'back', href: path, 'data-link': '' }, icon('back'), text); }
+function notFound(what) {
+  return [backLink('/requests', 'Requests'), el('div', { class: 'panel empty' }, el('b', {}, what + ' not found'), 'It may have been deleted or pushed out by newer entries.')];
+}
+
+// ---- every entry's label has a colour: green answered, orange 4xx or warn, red 5xx or error,
+// purple other console output, grey still waiting for an answer ----
+const requestColor = (r) => (r.status === null || r.status === undefined ? 'gray' : r.status >= 500 ? 'red' : r.status >= 400 ? 'orange' : 'green');
+const logColor = (entry) => (entry.level === 'error' ? 'red' : entry.level === 'warn' ? 'orange' : 'purple');
+
+function feedItems() {
+  if (!feed) return [];
+  return [
+    ...feed.requests.map((r) => ({ kind: 'request', key: 'r:' + r.id, at: Date.parse(r.startedAt), color: requestColor(r), item: r })),
+    ...feed.logs.map((entry) => ({ kind: 'log', key: 'l:' + entry.uid, at: entry.at, color: logColor(entry), item: entry })),
+  ].sort((a, b) => b.at - a.at);
+}
+function textOf(entry) {
+  const it = entry.item;
+  if (entry.kind === 'request') return (it.services || [it.service]).join(' ') + ' ' + (it.operationType || it.method) + ' ' + requestLabel(it) + ' ' + it.url + ' ' + it.status;
+  return it.service + ' ' + (it.level || 'log') + ' ' + it.preview + ' ' + originText(it.origin) + ' ' + (it.operation || '');
+}
+// What a list shows: newer than the last Clear, matching the filter.
+function shownOf(entries, searchKey) {
+  const afterClear = entries.filter((entry) => entry.at > ui.clearedAt);
+  const shown = afterClear.filter((entry) => matchText(ui.search[searchKey], textOf(entry)));
+  return { shown, hidden: entries.length - afterClear.length, total: afterClear.length };
+}
+// New entries flash once; what is there when the page opens does not.
+const isFresh = (key) => ui.seenReady && !ui.seen.has(key);
+function markSeen() {
+  for (const entry of feedItems()) ui.seen.add(entry.key);
+  if (feed) ui.seenReady = true;
+}
+function clearedNote(hidden) {
+  if (!hidden || !ui.clearedAt) return null;
+  return el('div', { class: 'cleared' }, 'Cleared at ' + time(ui.clearedAt) + ' · ' + plural(hidden, 'earlier entry', 'earlier entries') + ' hidden, not deleted.',
+    el('button', { type: 'button', class: 'linkish', onclick: () => setCleared(0) }, 'Show them'));
+}
+function setCleared(at) {
+  ui.clearedAt = at;
+  saved.set('clearedAt', at);
+  ui.signature = null;
+  updateCounts();
+  render(true);
+}
+function clearScreen() {
+  if (currentRoute().key === 'logs') { const pane = $('#logpane'); if (pane) pane.replaceChildren(); return; }
+  setCleared(Date.now());
+  toast('Cleared. What was listed is hidden, not deleted: "Show them" brings it back.');
+}
+
+// ---- copying a query with its values ----
+const quote = (text) => "'" + String(text).replace(/'/g, "''") + "'";
+function arrayLiteral(list) {
+  return '{' + list.map((item) => {
+    if (item === null) return 'NULL';
+    if (Array.isArray(item)) return arrayLiteral(item);
+    if (typeof item === 'number' || typeof item === 'boolean') return String(item);
+    const text = typeof item === 'string' ? item : JSON.stringify(item);
+    return '"' + text.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  }).join(',') + '}';
+}
+// A recorded parameter is the JSON text of the value; dates and cut-off values are plain text.
+function sqlLiteral(param) {
+  if (param === 'undefined') return 'NULL';
+  // Kept as written: parsing a long integer as a number would change its last digits.
+  if (/^-?\d+(\.\d+)?$/.test(param)) return param;
+  let value;
+  try { value = JSON.parse(param); } catch (e) { return quote(param); }
+  if (value === null) return 'NULL';
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'string') return quote(value);
+  if (Array.isArray(value)) return quote(arrayLiteral(value));
+  return quote(JSON.stringify(value));
+}
+// Replaces $1, $2, ... with their values, leaving strings, quoted names and comments untouched.
+function inlineParams(sql, params) {
+  let out = '';
+  let i = 0;
+  const missing = new Set();
+  const keep = (end) => { out += sql.slice(i, end); i = end; };
+  while (i < sql.length) {
+    const ch = sql[i];
+    if (ch === "'" || ch === '"') {
+      let j = i + 1;
+      while (j < sql.length) {
+        if (sql[j] === ch) { if (sql[j + 1] === ch) { j += 2; continue; } break; }
+        j++;
+      }
+      keep(Math.min(j + 1, sql.length));
+      continue;
+    }
+    if (ch === '-' && sql[i + 1] === '-') { const j = sql.indexOf('\n', i); keep(j === -1 ? sql.length : j); continue; }
+    if (ch === '/' && sql[i + 1] === '*') { const j = sql.indexOf('*/', i + 2); keep(j === -1 ? sql.length : j + 2); continue; }
+    if (ch === '$' && !/[A-Za-z0-9_$]/.test(sql[i - 1] || '')) {
+      const placeholder = /^\$(\d+)/.exec(sql.slice(i, i + 12));
+      if (placeholder) {
+        const index = Number(placeholder[1]) - 1;
+        if (index < params.length) out += sqlLiteral(params[index]);
+        else { out += placeholder[0]; missing.add(placeholder[0]); }
+        i += placeholder[0].length;
+        continue;
+      }
+      const dollar = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(sql.slice(i, i + 80));
+      if (dollar) { const j = sql.indexOf(dollar[0], i + dollar[0].length); keep(j === -1 ? sql.length : j + dollar[0].length); continue; }
+    }
+    out += ch;
+    i++;
+  }
+  return { text: out, missing: [...missing] };
+}
+function queryWithValues(raw, params) {
+  const { text, missing } = inlineParams(raw, params);
+  const notes = [];
+  const cut = params.map((param, index) => (param.length > 300 && param.endsWith('…') ? '$' + (index + 1) : null)).filter(Boolean);
+  if (cut.length) notes.push('-- ' + cut.join(', ') + ' was cut off at 300 characters when recorded, so its value here is incomplete');
+  if (missing.length) notes.push('-- no value was recorded for ' + missing.join(', '));
+  const sql = text.trim();
+  return notes.concat(/;$/.test(sql) ? sql : sql + ';').join('\n');
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const area = el('textarea', { style: 'position:fixed;top:0;left:0;opacity:0' });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    area.remove();
+    return ok;
+  }
+}
+function copyButton(getText, title) {
+  const label = el('span', {}, 'Copy');
+  const node = el('button', { class: 'copy', type: 'button', title: title || 'Copy the SQL with its parameter values filled in' }, icon('copy'), label);
+  node.addEventListener('click', async (event) => {
+    event.stopPropagation();
+    event.preventDefault();
+    const ok = await copyText(await getText());
+    node.classList.add(ok ? 'done' : 'failed');
+    label.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => { node.classList.remove('done', 'failed'); label.textContent = 'Copy'; }, 1500);
+  });
+  return node;
+}
+const oneLine = (sql) => sql.replace(/\s+/g, ' ').trim();
+// Parameter values are kept whole for copying; on the page a long one is folded until asked for.
+const PARAM_SHOWN = 300;
+function paramList(params, owner) {
+  if (!params.length) return el('pre', {}, '(no parameters)');
+  return el('pre', {}, params.map((param, index) => {
+    const key = 'param:' + owner + ':' + index;
+    const long = param.length > PARAM_SHOWN;
+    const whole = !long || ui.open.has(key);
+    return el('div', {}, '$' + (index + 1) + ' = ' + (whole ? param : param.slice(0, PARAM_SHOWN) + '…'),
+      long && [' ', el('button', { class: 'linkish', type: 'button', onclick: () => { if (whole) ui.open.delete(key); else ui.open.add(key); render(true); } },
+        whole ? 'Show less' : 'Show all ' + param.length.toLocaleString() + ' characters')]);
+  }));
+}
+function paramsPreview(params) {
+  const text = params.join(', ');
+  return text.length > 60 ? text.slice(0, 60) + '…' : text;
+}
+
+// ---- writes and transactions ----
+// Keep in sync with isWrite in capture/shared.cjs, which counts the same statements.
+function verbOf(raw) {
+  const text = raw.replace(/^(\s|\(|--[^\n]*\n|\/\*[\s\S]*?\*\/)+/, '');
+  const first = (text.match(/^[a-z]+/i) || [''])[0].toLowerCase();
+  if (first === 'with') {
+    // A statement that starts with WITH can still write.
+    const write = text.match(/\b(insert\s+into|update\s+\S+\s+set|delete\s+from)\b/i);
+    return write ? write[1].split(/\s+/)[0].toLowerCase() : 'select';
+  }
+  return { start: 'begin', end: 'commit', abort: 'rollback' }[first] || first;
+}
+const WRITE_VERBS = ['insert', 'update', 'delete', 'merge', 'truncate'];
+const TRANSACTION_VERBS = ['begin', 'commit', 'rollback', 'savepoint', 'release'];
+const isWrite = (raw) => WRITE_VERBS.includes(verbOf(raw));
+function verbTag(raw) {
+  const verb = verbOf(raw);
+  if (WRITE_VERBS.includes(verb)) return el('span', { class: 'tag warn', title: 'This statement writes data' }, verb);
+  if (TRANSACTION_VERBS.includes(verb)) return el('span', { class: 'tag' }, verb);
+  return null;
+}
+const OUTCOME_CLASS = { committed: 'committed', 'rolled back': 'rolled', 'not finished': 'unfinished' };
+function transactionLabel(t, number) {
+  return ['Transaction ' + number + ' · ', el('span', { class: OUTCOME_CLASS[t.outcome] }, t.outcome), ' · ' + plural(t.statements, 'statement', 'statements') + ' · ' + ms(t.ms)];
+}
+
+// ---- where code ran ----
+function originText(origin) {
+  if (!origin) return '';
+  return origin.file.split('/').pop() + (origin.line ? ':' + origin.line : '') + (origin.fn ? ' · ' + origin.fn : '');
+}
+const fullPlace = (place) => place.file + (place.line ? ':' + place.line : '') + (place.fn ? ' · ' + place.fn : '');
+const chainText = (chain) => (chain && chain.length ? chain.map(originText).join(' ← ') : '');
+const chainTitle = (chain) => 'Query built in ' + fullPlace(chain[0]) + chain.slice(1).map((place) => '\n← ' + fullPlace(place)).join('');
+const shortPlace = (place) => place.fn || originText(place);
+const baseName = (place) => place.file.split('/').pop() + (place.line ? ':' + place.line : '');
+// The line under a query: the method that built it and its file.
+function placeLine(chain, indent, title) {
+  if (!chain || !chain.length) return null;
+  const [place] = chain;
+  return el('div', { class: 'qplace' + (indent ? ' in' : ''), title: title || chainTitle(chain) },
+    el('span', { class: 'fn' }, place.fn || baseName(place)), place.fn && el('span', { class: 'file' }, baseName(place)));
+}
+// "Wishlists.repository.ts" is a repository: the word before the extension names the role.
+function roleOf(place) {
+  const words = place.file.split('/').pop().split('.');
+  const word = words.length > 2 ? words[words.length - 2].toLowerCase() : '';
+  return /^[a-z][a-z-]*$/.test(word) ? word : 'code';
+}
+// Lets a long path or method name wrap after a separator instead of in the middle of a word.
+function breakable(text, separator) {
+  return text.split(separator).flatMap((part, index) => (index ? [document.createElement('wbr'), separator + part] : [part]));
+}
+function roleLabel(role) { const text = role.replace(/-/g, ' '); return text[0].toUpperCase() + text.slice(1); }
+function flowStep(iconNode, label, ...content) {
+  return el('div', { class: 'step' }, iconNode, el('div', { class: 'role' }, label), el('div', { class: 'what' }, content));
+}
+function iconBox(name, cls) { return el('div', { class: 'ico' + (cls ? ' ' + cls : ''), html: svg(name) }); }
+// As many places as a service keeps for one query.
+const MAX_PATH = 5;
+// The callers of a query from the outermost down to the method that built it, as a vertical path.
+function callPath(chain, calls) {
+  const steps = chain.slice().reverse();
+  return el('div', { class: 'path' },
+    calls && el('div', { class: 'calls' }, plural(calls.count, 'call', 'calls'), el('span', {}, ' of ' + calls.total)),
+    steps.map((place, index) => {
+      const role = roleOf(place);
+      const last = index === steps.length - 1;
+      return flowStep(iconBox(role, last ? 'accent' : ''), roleLabel(role),
+        el('div', { class: 'fn' }, breakable(place.fn || baseName(place), '.')),
+        el('div', { class: 'file' }, breakable(place.file + (place.line ? ':' + place.line : ''), '/')),
+        last && el('div', { class: 'note' }, 'The query is built here.' + (steps.length === MAX_PATH ? ' Callers further out are not kept.' : '')));
+    }));
+}
+// The distinct places a statement's calls came from, with how many calls each.
+function placesOf(executions) {
+  const places = new Map();
+  for (const execution of executions) {
+    const key = chainText(execution.origin);
+    if (key) {
+      const place = places.get(key) || { chain: execution.origin, calls: 0 };
+      place.calls++;
+      places.set(key, place);
+    }
+  }
+  return [...places.values()];
+}
+
+// ---- console values ----
+function plainOf(node) {
+  if (node === null || typeof node !== 'object') return node;
+  if (node.$ === 'raw') return node.v;
+  if (node.$ === 'array') {
+    const list = node.items.map(plainOf);
+    if (node.more > 0) list.push('… ' + node.more + ' more not kept');
+    return list;
+  }
+  const out = {};
+  for (const [key, value] of node.entries) out[key] = plainOf(value);
+  if (node.more > 0) out['…'] = node.more + ' more not kept';
+  return out;
+}
+function logText(entry) {
+  if (!entry.values) return entry.preview;
+  return entry.values.map((value) => (typeof value === 'string' ? value : JSON.stringify(plainOf(value), null, 2))).join('\n');
+}
+function valueTree(node, key, path, depth) {
+  const label = key !== null && el('span', { class: 'vkey' }, key + ': ');
+  if (node === null || typeof node !== 'object') {
+    // A string passed on its own is shown as text; a string inside an object is shown quoted, as data.
+    const quoted = typeof node === 'string' && depth > 0 && !node.includes('\n');
+    return el('div', { class: 'vleaf' }, label, el('span', { class: typeof node !== 'string' ? 'vnum' : depth > 0 ? 'vstr' : '' }, quoted ? JSON.stringify(node) : String(node)));
+  }
+  if (node.$ === 'raw') return el('div', { class: 'vleaf' }, label, el('span', { class: 'vraw' }, node.v));
+  const isArray = node.$ === 'array';
+  const children = isArray ? node.items.map((item, index) => [String(index), item]) : node.entries;
+  const total = children.length + Math.max(node.more || 0, 0);
+  const name = node.name ? node.name + ' ' : '';
+  if (!total) return el('div', { class: 'vleaf' }, label, el('span', { class: 'muted' }, name + (isArray ? '[]' : '{}')));
+  const open = ui.tree.has(path) ? ui.tree.get(path) : depth === 0;
+  const details = el('details', { class: 'vnode', open },
+    el('summary', {}, label, el('span', { class: 'muted' }, name + (isArray ? '[' + total + ']' : '{' + total + '}'))),
+    children.map(([childKey, child]) => valueTree(child, childKey, path + '/' + childKey, depth + 1)),
+    node.more > 0 && el('div', { class: 'vleaf muted' }, '… ' + node.more + ' more not kept'));
+  // Remembered so an automatic refresh does not fold it back.
+  details.addEventListener('toggle', () => { ui.tree.set(path, details.open); });
+  return details;
+}
+async function loadLogValues(entry) {
+  if (entry.values !== undefined) return entry;
+  if (!ui.logValues.has(entry.uid)) {
+    let full = null;
+    try { full = await api('/capture/logs/' + entry.uid); } catch (e) {}
+    ui.logValues.set(entry.uid, full || { preview: entry.preview, values: null, gone: true });
+    if (ui.logValues.size > 300) ui.logValues.delete(ui.logValues.keys().next().value);
+  }
+  return ui.logValues.get(entry.uid);
+}
+
+// ---- entries ----
+function logEntry(entry, options = {}) {
+  const it = entry.item;
+  const key = 'log:' + it.uid;
+  const isOpen = ui.open.has(key);
+  const full = it.values !== undefined ? it : ui.logValues.get(it.uid);
+  const toggle = async () => {
+    if (isOpen) { ui.open.delete(key); render(true); return; }
+    ui.open.add(key);
+    render(true);
+    if (!full) { await loadLogValues(it); render(true); }
+  };
+  const body = isOpen && el('div', { class: 'entry-body' },
+    !full ? el('div', { class: 'muted' }, 'Loading…')
+      : full.values ? el('div', { class: 'vals' }, full.values.map((value, index) => valueTree(value, null, it.uid + '/' + index, 0)))
+      : el('div', { class: 'muted' }, full.gone ? 'No longer available: it was deleted or pushed out by newer output.' : 'Only this line was kept. The request had already shown a lot, so the values of this call were not stored.'),
+    it.origin && el('div', { class: 'muted mono', style: 'font-size:11.5px' }, 'Called in ' + it.origin.file + (it.origin.line ? ':' + it.origin.line : '') + (it.origin.fn ? ', in ' + it.origin.fn : '')));
+  const request = options.withRequest !== false && (it.requestId
+    ? el('a', { class: 'op', href: '/requests/' + it.requestId, 'data-link': '', title: 'Made while handling ' + clientOperation(it.operation) }, clientOperation(it.operation))
+    : el('span', { class: 'op muted' }, 'outside a request'));
+  return el('div', { class: 'entry c-' + entry.color + (isFresh(entry.key) ? ' fresh' : '') },
+    el('div', { class: 'entry-head' },
+      el('button', { type: 'button', class: 'entry-toggle', 'aria-expanded': String(isOpen), title: isOpen ? 'Fold' : 'Show the values', onclick: toggle },
+        el('span', { class: 'chev' }, isOpen ? '▾' : '▸'),
+        el('span', { class: 'label' }, it.level || 'log'),
+        options.withService !== false && it.service && el('span', { class: 'tag svc' }, it.service),
+        el('span', { class: 'entry-title mono' }, it.preview || '(nothing)')),
+      el('span', { class: 'entry-side' },
+        it.origin && el('span', { class: 'origin', title: 'Called in ' + fullPlace(it.origin) }, baseName(it.origin)),
+        request,
+        el('time', {}, clock(it.at))),
+      copyButton(async () => logText(await loadLogValues(it)), 'Copy the values')),
+    body);
+}
+
+// ---- pages: requests, console ----
+async function ensureFeed() { if (!feed) await pollFeed(true); }
+// A list is built again only when what it shows changed, so text being read or selected stays put.
+// The signature travels with the built nodes and counts once they are the ones shown.
+function signatureOf(key, shown) {
+  return JSON.stringify([key, shown.map((entry) => [entry.key, entry.item.status, entry.item.durationMs, entry.item.parts]), ui.search[key], ui.clearedAt, [...ui.open], ui.logValues.size, ui.selected]);
+}
+function signed(signature, nodes) {
+  nodes.signature = signature;
+  return nodes;
+}
+function emptyList(total, hidden, text) {
+  if (total) return el('div', { class: 'empty' }, el('b', {}, 'Nothing matches'), 'Change the filter at the top.');
+  if (hidden) return el('div', { class: 'empty' }, el('b', {}, 'Nothing new since you cleared'), 'New entries show up here as they happen.');
+  return el('div', { class: 'empty' }, text);
+}
+const gatewayPort = () => state && (state.services.find((service) => service.name === 'gateway') || {}).port;
+function toggleSelected(id) {
+  if (ui.selected.includes(id)) ui.selected = ui.selected.filter((x) => x !== id);
+  else ui.selected = [...ui.selected, id].slice(-2);
+  render(true);
+}
+async function requestsPage(soft) {
+  await ensureFeed();
+  const all = feedItems().filter((entry) => entry.kind === 'request');
+  ui.selected = ui.selected.filter((id) => all.some((entry) => entry.item.id === id));
+  const { shown, hidden, total } = shownOf(all, 'requests');
+  const signature = signatureOf('requests', shown);
+  if (soft && signature === ui.signature) return null;
+  const picked = ui.selected.length;
+  const compare = button(picked === 2 ? 'Compare the two' : 'Tick 2 to compare' + (picked ? ' (' + picked + '/2)' : ''),
+    // The request ticked first is the baseline, so the change reads as "from the first to the second".
+    () => go('/compare/' + ui.selected[0] + '/' + ui.selected[1]),
+    { disabled: picked !== 2, primary: picked === 2, title: 'The request you tick first is the baseline; the second is compared against it.' });
+  const services = new Set(all.flatMap((entry) => entry.item.services || [entry.item.service])).size;
+  const rows = shown.map((entry) => {
+    const r = entry.item;
+    const order = ui.selected.indexOf(r.id);
+    return el('tr', { class: 'click stripe c-' + entry.color + (order >= 0 ? ' picked' : '') + (isFresh(entry.key) ? ' fresh' : ''), onclick: () => go('/requests/' + r.id) },
+      el('td', { class: 'pick', onclick: (event) => { event.stopPropagation(); toggleSelected(r.id); } },
+        el('input', { type: 'checkbox', checked: order >= 0, 'aria-label': 'Tick ' + requestLabel(r) + ' to compare' }),
+        order >= 0 && el('span', { class: 'ord', title: order === 0 ? 'Ticked first: the baseline' : 'Ticked second: compared against the first' }, order + 1)),
+      el('td', { class: 't' }, clock(entry.at)),
+      el('td', { class: 'q' }, el('div', { class: 'qrow' },
+        el('span', { class: 'label' }, r.operationType || r.method),
+        el('a', { class: 'req-name qline', href: '/requests/' + r.id, 'data-link': '' }, requestLabel(r)),
+        serviceTags(r))),
+      el('td', {}, statusTag(r.status)),
+      el('td', { class: 'n' }, r.dbCalls),
+      el('td', { class: 'n' + (r.repeated ? ' warn' : '') }, r.repeated || '–'),
+      el('td', { class: 'n' + (r.writes ? ' warn' : '') }, r.writes || '–'),
+      el('td', { class: 'n' }, r.httpCalls || '–'),
+      el('td', { class: 'n' }, r.logCount || '–'),
+      el('td', { class: 'n' }, ms(r.durationMs)));
+  });
+  markSeen();
+  return signed(signature, [
+    pageHead('Requests', total ? plural(total, 'request', 'requests') + ' from ' + plural(services, 'service', 'services') + ', newest first. Tick two to compare them.' : 'Every request the services of this run handle, with what it did.', compare),
+    el('section', { class: 'panel' }, clearedNote(hidden),
+      rows.length ? el('div', { class: 'scroll' }, el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}), el('th', {}, 'Time'), el('th', {}, 'Request'), el('th', {}, 'Status'), el('th', { class: 'n' }, 'Queries'), el('th', { class: 'n' }, 'Repeated'), el('th', { class: 'n' }, 'Writes'), el('th', { class: 'n' }, 'HTTP'), el('th', { class: 'n' }, 'Console'), el('th', { class: 'n' }, 'Duration'))),
+        el('tbody', {}, rows)))
+        : emptyList(total, hidden, [el('b', {}, 'No requests yet'), 'Send a query to the gateway',
+          gatewayPort() ? [' at ', el('span', { class: 'mono' }, 'localhost:' + gatewayPort() + '/graphql')] : '',
+          ' and it shows up here, from every service that records.'])),
+  ]);
+}
+async function consolePage(soft) {
+  await ensureFeed();
+  const { shown, hidden, total } = shownOf(feedItems().filter((entry) => entry.kind === 'log'), 'console');
+  const signature = signatureOf('console', shown);
+  if (soft && signature === ui.signature) return null;
+  const rows = shown.map((entry) => logEntry(entry));
+  markSeen();
+  return signed(signature, [
+    pageHead('Console', 'Console calls that start with the word godebug, from every service that records, newest first. Unfold one to see its values as they were at the call.'),
+    el('div', { class: 'entries' }, clearedNote(hidden),
+      rows.length ? rows : emptyList(total, hidden, [el('b', {}, 'Nothing yet'), 'Start a console call with the word godebug, as in ', el('code', {}, "console.log('godebug', value)"), ', anywhere in a service, and the value shows up here.'])),
+  ]);
+}
+
+// ---- compare two requests ----
+function change(before, after, unit) {
+  const delta = Math.round((after - before) * 10) / 10;
+  if (delta === 0) return el('span', { class: 'muted' }, 'no change');
+  const sign = delta > 0 ? '+' : '−';
+  const cls = delta > 0 ? 'worse' : 'better';
+  const amount = sign + Math.abs(delta) + (unit || '');
+  if (before === 0) return el('span', { class: cls }, amount + ' (new)');
+  const percent = (Math.abs(delta) / before) * 100;
+  return el('span', { class: cls }, sign + (percent >= 100 || percent === Math.round(percent) ? Math.round(percent) : percent.toFixed(1)) + '%', el('span', { class: 'muted' }, ' (' + amount + ')'));
+}
+function compareCard(label, r) {
+  return el('div', { class: 'panel pad' },
+    el('div', { class: 'muted' }, label),
+    el('div', { class: 'qrow', style: 'margin:4px 0' }, el('span', { class: 'label c-' + requestColor(r) }, r.operationType || r.method), link('/requests/' + r.id, requestLabel(r), 'req-name qline'), serviceTags(r)),
+    el('div', { class: 'muted' }, new Date(r.startedAt).toLocaleString() + ' · ' + plural(r.dbCalls, 'query', 'queries') + ' · ' + ms(r.durationMs)));
+}
+async function comparePage(beforeId, afterId) {
+  const [before, after] = await Promise.all([api('/capture/requests/' + beforeId), api('/capture/requests/' + afterId)]);
+  if (!before || !after) return notFound('One of the two requests was');
+  const metrics = [
+    ['DB calls', before.dbCalls, after.dbCalls, ''],
+    ['Distinct statements', before.statements.length, after.statements.length, ''],
+    ['Repeated DB calls', before.repeated, after.repeated, ''],
+    ['DB time', before.dbMs, after.dbMs, ' ms'],
+    ['Outgoing HTTP calls', before.httpCalls, after.httpCalls, ''],
+    ['Total duration', before.durationMs ?? 0, after.durationMs ?? 0, ' ms'],
+  ];
+  const bySql = new Map();
+  for (const st of before.statements) bySql.set(st.sql, { raw: st.raw, before: st.calls, after: 0 });
+  for (const st of after.statements) { const row = bySql.get(st.sql) || { raw: st.raw, before: 0, after: 0 }; row.after = st.calls; bySql.set(st.sql, row); }
+  const statements = [...bySql.values()]
+    .filter((row) => (!ui.onlyChanged || row.before !== row.after) && matchText(ui.search.detail, row.raw))
+    .sort((x, y) => Math.abs(y.after - y.before) - Math.abs(x.after - x.before) || y.before - x.before);
+  const sameOperation = requestLabel(before) === requestLabel(after) && before.service === after.service;
+  return [
+    backLink('/requests', 'Requests'),
+    pageHead('Compare requests', 'The second request measured against the first.'),
+    el('div', { class: 'grid-2' }, compareCard('1 · Ticked first (baseline)', before), compareCard('2 · Ticked second', after)),
+    !sameOperation && el('div', { class: 'banner warn' }, el('p', {}, 'These are two different operations, so the difference is not a like-for-like comparison.')),
+    el('section', { class: 'panel pad' },
+      el('div', { class: 'muted' }, 'DB calls'),
+      el('div', { class: 'headline' }, before.dbCalls + ' → ' + after.dbCalls + ' ', change(before.dbCalls, after.dbCalls, '')),
+      el('div', { style: 'margin-top:8px' }, link('/compare/' + afterId + '/' + beforeId, 'Swap the two'))),
+    el('section', { class: 'panel' }, el('div', { class: 'scroll' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('th', {}, 'Metric'), el('th', { class: 'n' }, 'First'), el('th', { class: 'n' }, 'Second'), el('th', { class: 'n' }, 'Change'))),
+      el('tbody', {}, metrics.map(([label, x, y, unit]) => el('tr', {}, el('td', {}, label), el('td', { class: 'n' }, x + unit), el('td', { class: 'n' }, y + unit), el('td', { class: 'n' }, change(x, y, unit)))))))),
+    el('section', { class: 'panel' },
+      el('div', { class: 'bar-row' }, el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: ui.onlyChanged, onchange: (event) => { ui.onlyChanged = event.target.checked; render(true); } }), 'Only statements that changed'),
+        el('span', { class: 'muted' }, 'Filter the statements with the box at the top.')),
+      statements.length ? el('div', { class: 'scroll' }, el('table', {},
+        el('thead', {}, el('tr', {}, el('th', { class: 'n' }, 'First'), el('th', { class: 'n' }, 'Second'), el('th', { class: 'n' }, 'Change'), el('th', {}, 'Statement'))),
+        el('tbody', {}, statements.map((row) => el('tr', {},
+          el('td', { class: 'n' }, row.before || '–'), el('td', { class: 'n' }, row.after || '–'),
+          el('td', { class: 'n' }, row.after === 0 ? el('span', { class: 'better' }, 'removed') : change(row.before, row.after, '')),
+          el('td', { class: 'q' }, el('pre', {}, row.raw)))))))
+        : el('div', { class: 'empty' }, bySql.size ? 'No statements match.' : 'Neither request ran any queries.')),
+  ];
+}
+
+// ---- one request ----
+function queriesTab(d) {
+  const bar = el('div', { class: 'bar-row' },
+    el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: ui.grouped, onchange: (event) => { ui.grouped = event.target.checked; render(true); } }), 'Group identical statements'),
+    el('span', { class: 'muted' }, 'Filter the statements with the box at the top.'));
+  if (!d.dbCalls) return [bar, el('div', { class: 'empty' }, 'This request ran no queries.')];
+  const search = ui.search.detail;
+  const transactions = d.transactions || [];
+  const txNumber = new Map(transactions.map((t, index) => [t.id, index + 1]));
+  if (!ui.grouped) {
+    const byUid = new Map(d.statements.flatMap((s) => s.executions.map((e) => [e.uid, e])));
+    const started = new Set();
+    const parts = d.parts || [];
+    let lastPart = -1;
+    const rows = d.timeline.filter((q) => matchText(search, q.raw + ' ' + chainText(q.origin))).flatMap((q) => {
+      const part = parts.length > 1 && q.part !== lastPart && parts[q.part];
+      lastPart = q.part;
+      const partHeading = part && el('tr', { class: 'txhead' }, el('td', { colspan: '4' }, 'Request ' + (q.part + 1) + ' · ', el('span', { class: 'mono' }, part.operationName || ''), ' · ' + part.service));
+      const number = txNumber.get(q.tx);
+      // Statements on other connections can run in between, so the heading marks where a transaction starts.
+      const heading = number && !started.has(q.tx) && el('tr', { class: 'txhead' }, el('td', { colspan: '4' }, transactionLabel(transactions[number - 1], number)));
+      started.add(q.tx);
+      return [partHeading, heading, el('tr', { class: 'click' + (number ? ' intx' : ''), onclick: () => go('/queries/' + q.uid) },
+        el('td', { class: 'n' }, q.order),
+        el('td', { class: 'q' }, el('div', { class: 'qrow' }, number && el('span', { class: 'tag', title: 'Part of transaction ' + number }, 'T' + number), verbTag(q.raw), el('div', { class: 'qline' }, oneLine(q.raw))), placeLine(q.origin)),
+        el('td', { class: 'n' }, ms(q.ms)),
+        el('td', {}, copyButton(() => queryWithValues(q.raw, (byUid.get(q.uid) || { params: [] }).params))))];
+    }).filter(Boolean);
+    return [bar, rows.length ? el('div', { class: 'scroll' }, el('table', { class: 'qtable' },
+      el('thead', {}, el('tr', {}, el('th', { class: 'n' }, '#'), el('th', {}, 'Query'), el('th', { class: 'n' }, 'Duration'), el('th', {}))),
+      el('tbody', {}, rows))) : el('div', { class: 'empty' }, 'Nothing matches the filter.')];
+  }
+  const strip = transactions.length > 0 && el('div', { class: 'txstrip' },
+    transactions.map((t, index) => el('button', { class: 'btn small', type: 'button', title: 'Show the statements in the order they ran', onclick: () => { ui.grouped = false; render(true); } }, transactionLabel(t, index + 1))));
+  const rows = d.statements.filter((s) => matchText(search, s.raw + ' ' + s.executions.map((e) => chainText(e.origin)).join(' '))).map((s) => {
+    const isOpen = ui.open.has(s.sql);
+    const places = placesOf(s.executions);
+    const firstPlaces = new Set(places.map((place) => originText(place.chain[0])));
+    // Calls built in the same method can still come from different callers; this is the first frame that tells them apart.
+    const differsAt = places.length > 1 ? [0, 1, 2, 3, 4].find((index) => new Set(places.map((place) => (place.chain[index] ? originText(place.chain[index]) : ''))).size > 1) : undefined;
+    const callPlace = (e) => differsAt !== undefined && e.origin && e.origin[differsAt] && el('span', { class: 'via', title: fullPlace(e.origin[differsAt]) }, (differsAt > 0 ? 'via ' : '') + shortPlace(e.origin[differsAt]));
+    const placed = firstPlaces.size === 1 ? placeLine(places[0].chain, true)
+      : firstPlaces.size > 1 && el('div', { class: 'qplace in', title: [...firstPlaces].join('\n') }, el('span', { class: 'file' }, 'Built in ' + firstPlaces.size + ' places'));
+    const picked = () => s.executions.find((e) => String(e.uid) === ui.pick.get(s.sql)) || s.executions[0];
+    // Only worth choosing between calls when their values differ.
+    const choices = new Set(s.executions.map((e) => JSON.stringify(e.params))).size > 1;
+    const picker = choices && el('select', { class: 'qpick', title: "Which call's parameter values to copy", 'aria-label': 'Parameter values to copy', onchange: (event) => { ui.pick.set(s.sql, event.target.value); } },
+      s.executions.map((e) => el('option', { value: String(e.uid), selected: e.uid === picked().uid }, 'Call #' + e.order + ': ' + paramsPreview(e.params))));
+    const body = el('td', { class: 'q' },
+      el('div', { class: 'qrow' },
+        el('button', { class: 'qtoggle', type: 'button', 'aria-expanded': String(isOpen), title: isOpen ? 'Fold' : 'Show the full query and its parameters', onclick: () => { if (isOpen) ui.open.delete(s.sql); else ui.open.add(s.sql); render(true); } },
+          el('span', { class: 'chev' }, isOpen ? '▾' : '▸'), verbTag(s.raw), el('span', { class: 'qline' }, oneLine(s.raw))),
+        s.executions.some((e) => e.tx) && el('span', { class: 'tag', title: 'Ran inside a transaction' }, [...new Set(s.executions.map((e) => txNumber.get(e.tx)).filter(Boolean))].map((n) => 'T' + n).join(' ')),
+        picker,
+        copyButton(() => queryWithValues(picked().raw || s.raw, picked().params))),
+      !isOpen && placed,
+      isOpen && [el('pre', { class: 'box qfull' }, s.raw),
+        places.length > 0 && [el('div', { class: 'sublabel' }, 'Called from'),
+          el('div', { class: 'paths' }, places.map((place) => callPath(place.chain, places.length > 1 && { count: place.calls, total: s.calls })))],
+        el('div', { class: 'sublabel' }, s.calls === 1 ? 'Call' : 'Calls'),
+        s.executions.map((e) => el('div', { class: 'exec' },
+          el('div', { class: 'qrow' },
+            el('div', { class: 'muted', style: 'flex:1' }, link('/queries/' + e.uid, 'Call #' + e.order), ' · ' + ms(e.ms) + (txNumber.has(e.tx) ? ' · transaction ' + txNumber.get(e.tx) : ''), callPlace(e)),
+            copyButton(() => queryWithValues(e.raw || s.raw, e.params))),
+          el('div', { class: 'box' }, paramList(e.params, e.uid))))]);
+    return el('tr', {}, el('td', { class: 'n' + (s.calls > 1 ? ' warn' : '') }, s.calls + '×'), el('td', { class: 'n' }, ms(s.ms)), body);
+  });
+  return [bar, strip, rows.length ? el('div', { class: 'scroll' }, el('table', { class: 'qtable' },
+    el('thead', {}, el('tr', {}, el('th', { class: 'n' }, 'Times'), el('th', { class: 'n' }, 'Total'), el('th', {}, 'Query'))),
+    el('tbody', {}, rows))) : el('div', { class: 'empty' }, 'Nothing matches the filter.')];
+}
+function httpTab(d) {
+  if (!d.http.length) return [el('div', { class: 'empty' }, 'This request sent no outgoing HTTP requests.')];
+  return [el('div', { class: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Request'), el('th', {}, 'Status'), el('th', { class: 'n' }, 'Duration'))),
+    el('tbody', {}, d.http.map((call) => el('tr', { class: 'click', onclick: () => go('/http/' + call.uid) },
+      el('td', { class: 'q' }, el('div', { class: 'qrow' }, el('span', { class: 'tag' }, call.method), el('span', { class: 'qline' }, call.url))),
+      el('td', {}, statusTag(call.status, call.error)),
+      el('td', { class: 'n' }, ms(call.ms)))))))];
+}
+function consoleTab(d) {
+  if (!(d.logs || []).length) return [el('div', { class: 'empty' }, 'Nothing was shown during this request. Start a console call with the word godebug, as in ', el('code', {}, "console.log('godebug', value)"), ', and the value is listed here.')];
+  const logs = d.logs.filter((entry) => matchText(ui.search.detail, (entry.level || 'log') + ' ' + entry.preview + ' ' + originText(entry.origin)));
+  return [logs.length ? el('div', {}, logs.map((entry) => logEntry({ key: 'l:' + entry.uid, color: logColor(entry), item: entry }, { withRequest: false, withService: (d.services || []).length > 1 })))
+    : el('div', { class: 'empty' }, 'Nothing matches the filter.'),
+    d.logsDropped > 0 && el('div', { class: 'empty' }, 'Only the first ' + d.logs.length + ' calls are kept for a request; ' + d.logsDropped + ' more were not.')];
+}
+function payloadTab(d) {
+  const parts = (d.parts && d.parts.length > 1 ? d.parts : [d]).filter((part) => part.query);
+  if (!parts.length) return [el('div', { class: 'empty' }, 'No GraphQL payload was recorded for this request.')];
+  return [el('div', { class: 'pad', style: 'display:grid;gap:14px' }, parts.map((part, index) => [
+    parts.length > 1 && el('div', { class: 'muted' }, 'Request ' + (index + 1) + ' · ', el('span', { class: 'mono' }, part.operationName || ''), ' · ' + part.service),
+    el('div', {}, el('div', { class: 'qrow', style: 'margin-bottom:6px' }, el('h2', { style: 'margin:0;flex:1' }, 'Operation'), copyButton(() => part.query, 'Copy the operation')), el('pre', { class: 'box' }, part.query)),
+    el('div', {}, el('div', { class: 'qrow', style: 'margin-bottom:6px' }, el('h2', { style: 'margin:0;flex:1' }, 'Variables'), copyButton(() => part.variables || '{}', 'Copy the variables')), el('pre', { class: 'box' }, part.variables || '{}'))]))];
+}
+function headersList(headers) {
+  const entries = Object.entries(headers || {});
+  if (!entries.length) return el('div', { class: 'empty' }, 'No headers recorded.');
+  return el('dl', { class: 'headers' }, entries.flatMap(([name, value]) => [el('dt', {}, name), el('dd', {}, value)]));
+}
+const HTTP_TEXT = { 200: 'OK', 201: 'Created', 202: 'Accepted', 204: 'No Content', 301: 'Moved Permanently', 302: 'Found', 304: 'Not Modified', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 422: 'Unprocessable Content', 429: 'Too Many Requests', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' };
+function field(label, ...value) { return el('div', {}, el('span', { class: 'k' }, label), el('div', { class: 'v' }, value)); }
+function stat(label, value, extra) { return el('div', { class: 'stat' }, el('div', { class: 'k' }, label), el('div', { class: 'v' }, value), extra && el('div', { class: 'x' }, extra)); }
+function chooseSection(key) { ui.tab = key; render(true); }
+
+async function requestPage(id) {
+  // Requests opened earlier stay viewable while go-local is down.
+  let d;
+  try {
+    d = await api('/capture/requests/' + id);
+    if (d) { ui.details.set(id, d); if (ui.details.size > 30) ui.details.delete(ui.details.keys().next().value); }
+  } catch (error) {
+    d = ui.details.get(id);
+    if (!d) throw error;
+  }
+  if (!d) { ui.shown = null; return notFound('Request'); }
+  const parts = d.parts || [];
+  // Another request of the same operation can finish after this page was opened.
+  ui.shown = { id: d.id, trace: d.trace, name: clientOperation(d.operationName), parts: parts.length || 1, status: d.status };
+  const sections = [['overview', 'Overview', null], ['queries', 'Queries', d.dbCalls], ['http', 'HTTP client', d.httpCalls], ['console', 'Console', d.logCount || 0], ['payload', 'Payload', null], ['headers', 'Headers', null]];
+  const failed = d.status !== null && d.status >= 400;
+  const statusClass = d.status === null ? 'muted' : failed ? 'bad' : 'ok';
+  const writes = d.timeline.filter((q) => isWrite(q.raw)).length;
+  const transactions = d.transactions ? d.transactions.length : 0;
+  const head = el('div', { class: 'req-head' },
+    backLink('/requests', 'Requests'),
+    el('div', { class: 'req-title' }, el('span', { class: 'label c-' + requestColor(d) }, d.operationType || d.method), el('h1', {}, requestLabel(d)), serviceTags(d), statusTag(d.status),
+      el('span', { class: 'muted mono', style: 'font-size:12px' }, new Date(d.startedAt).toLocaleString())),
+    el('div', { class: 'stats' },
+      stat('Queries', d.dbCalls, ms(d.dbMs) + (d.repeated ? ' · ' + d.repeated + ' repeated' : '')),
+      stat('Writes', writes, transactions ? plural(transactions, 'transaction', 'transactions') : null),
+      stat('HTTP calls', d.httpCalls, d.httpCalls ? ms(d.httpMs) : null),
+      stat('Console', d.logCount || 0, null),
+      stat('Duration', ms(d.durationMs), d.status === null ? 'still running' : null)));
+  const tabs = el('div', { class: 'tabs', role: 'tablist' }, sections.map(([key, label, count]) =>
+    el('button', { type: 'button', role: 'tab', 'aria-selected': String(ui.tab === key), onclick: () => chooseSection(key) }, label, count !== null && el('span', { class: 'n' }, count))));
+  const pages = {
+    queries: [plural(d.dbCalls, 'query', 'queries') + (d.repeated ? ' · ' + d.repeated + ' repeated' : '') + ' · ' + ms(d.dbMs), () => queriesTab(d)],
+    http: [plural(d.httpCalls, 'outgoing request', 'outgoing requests') + (d.httpCalls ? ' · ' + ms(d.httpMs) : ''), () => httpTab(d)],
+    console: ['Console calls that start with the word godebug, made while this request was handled.', () => consoleTab(d)],
+    payload: ['The GraphQL operation and its variables.', () => payloadTab(d)],
+    headers: ['The headers this request arrived with. Authorization, cookies and other secrets are hidden when recorded.', () => [headersList(d.headers)]],
+  };
+  if (pages[ui.tab]) {
+    const [lead, build] = pages[ui.tab];
+    return [head, tabs, el('p', { class: 'lead' }, lead), el('section', { class: 'panel' }, build())];
+  }
+  ui.tab = 'overview';
+  return [
+    head,
+    tabs,
+    el('div', { class: 'flow' },
+      flowStep(iconBox('received'), 'Received',
+        el('div', { class: 'title' }, el('span', { class: 'tag' }, d.method), requestLabel(d)),
+        el('div', { class: 'sub' }, d.url + ' · ' + new Date(d.startedAt).toLocaleString()),
+        el('div', { class: 'fields' },
+          field(parts.length > 1 ? 'Services' : 'Service', serviceTags(d)),
+          field('Type', d.operationType || '–'),
+          parts.length > 1 && field('Sent by the gateway as', parts.length + ' requests')),
+        parts.length > 1 && el('div', { class: 'sub', style: 'margin-top:12px' },
+          parts.map((part, index) => [index ? ', ' : '', el('span', { class: 'mono' }, part.operationName || d.url), ' (' + part.service + ', ' + (part.operationType || 'request') + ', ' + plural(part.dbCalls, 'query', 'queries') + ', ' + ms(part.durationMs) + ')']),
+          '. Their queries are shown together.')),
+      flowStep(iconBox('database', 'accent'), 'Ran',
+        el('div', { class: 'title' }, d.dbCalls ? plural(d.dbCalls, 'query', 'queries') : 'No queries',
+          d.repeated > 0 && el('small', { class: 'warn', title: 'Calls of a statement that ran more than once' }, d.repeated + ' repeated'),
+          d.dbCalls > 0 && el('button', { class: 'linkish', type: 'button', onclick: () => chooseSection('queries') }, 'Show the queries')),
+        el('div', { class: 'fields' },
+          field('Query time', ms(d.dbMs)),
+          field('Writes', writes),
+          field('Transactions', transactions),
+          field('HTTP calls', d.httpCalls),
+          field('HTTP time', ms(d.httpMs)))),
+      flowStep(iconBox(d.status === null ? 'waiting' : failed ? 'failed' : 'done', d.status === null ? '' : failed ? 'bad' : 'ok'), 'Responded',
+        el('div', { class: 'title ' + statusClass }, d.status === null ? 'No response yet' : d.status + (HTTP_TEXT[d.status] ? ' ' + HTTP_TEXT[d.status] : '')),
+        el('div', { class: 'fields' },
+          field('Total duration', ms(d.durationMs)),
+          field('In queries', ms(d.dbMs)),
+          field('In HTTP calls', ms(d.httpMs))))),
+  ];
+}
+// A request still running, or one that turns out to be part of a larger operation, is shown again.
+function refreshShownRequest() {
+  const shown = ui.shown;
+  if (!shown || !feed) return;
+  const row = feed.requests.find((r) => r.id === shown.id);
+  const same = shown.trace ? feed.requests.filter((r) => r.trace === shown.trace && clientOperation(r.operationName) === shown.name) : [];
+  if (row ? (row.parts || 1) !== shown.parts || row.status !== shown.status : same.length > 0) render(true);
+}
+
+// ---- one query, one HTTP call ----
+function backTo(entry) {
+  return entry.requestId ? backLink('/requests/' + entry.requestId, clientOperation(entry.operation)) : backLink('/requests', 'Requests');
+}
+async function queryPage(uid) {
+  const q = await api('/capture/queries/' + uid);
+  if (!q) return notFound('Query');
+  return [
+    backTo(q),
+    pageHead('Query', null),
+    el('section', { class: 'panel pad' }, el('div', { class: 'fields top' },
+      field('Time', new Date(q.at).toLocaleString()),
+      field('Duration', ms(q.ms)),
+      field('Service', el('span', { class: 'tag svc' }, q.service)),
+      field('Request', q.requestId ? link('/requests/' + q.requestId, clientOperation(q.operation)) : el('span', { class: 'muted' }, 'outside a request')),
+      q.timesInRequest > 1 && field('Repeats', el('span', { class: 'warn' }, q.timesInRequest + ' times in that request')))),
+    q.origin && q.origin.length > 0 && el('section', { class: 'panel pad' }, el('h2', {}, 'Called from'), callPath(q.origin)),
+    el('section', { class: 'panel pad' }, el('div', { class: 'qrow', style: 'margin-bottom:10px' }, el('h2', { style: 'flex:1;margin:0' }, 'SQL'), copyButton(() => queryWithValues(q.raw, q.params))), el('pre', { class: 'box' }, q.raw)),
+    el('section', { class: 'panel pad' }, el('h2', {}, 'Parameters'), el('div', { class: 'box' }, paramList(q.params, q.uid))),
+  ];
+}
+function bodyBlock(body, emptyText) {
+  if (!body) return el('p', { class: 'muted', style: 'margin:0' }, emptyText);
+  if (body.text === null) return el('p', { class: 'muted', style: 'margin:0' }, 'Not shown: ' + body.note + (body.bytes ? ' (' + body.bytes + ' bytes)' : ''));
+  let text = body.text;
+  if (!body.truncated) { try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {} }
+  return [el('pre', { class: 'box' }, text),
+    body.truncated && el('p', { class: 'muted', style: 'margin:8px 0 0' }, 'Showing the first ' + body.text.length + ' characters' + (body.bytes ? ' of ' + body.bytes + ' bytes' : '') + '.')];
+}
+async function httpEntryPage(uid) {
+  const call = await api('/capture/http/' + uid);
+  if (!call) return notFound('HTTP call');
+  const bad = call.error || call.status >= 400;
+  return [
+    backTo(call),
+    pageHead('HTTP call', null),
+    el('div', { class: 'flow' },
+      flowStep(iconBox('sent', 'accent'), 'Sent',
+        el('div', { class: 'title' }, el('span', { class: 'tag' }, call.method), el('span', { class: 'mono', style: 'font-size:14px;overflow-wrap:anywhere' }, call.url)),
+        el('div', { class: 'fields' },
+          field('Time', new Date(call.at).toLocaleString()),
+          field('Sent with', call.via === 'fetch' ? 'fetch / undici' : 'http / https module'),
+          field('By', el('span', { class: 'tag svc' }, call.service)),
+          field('Triggered by', call.requestId ? link('/requests/' + call.requestId, clientOperation(call.operation)) : el('span', { class: 'muted' }, 'outside a request')))),
+      flowStep(iconBox(bad ? 'failed' : call.status === null ? 'waiting' : 'done', bad ? 'bad' : call.status === null ? '' : 'ok'), 'Responded',
+        el('div', { class: 'title ' + (bad ? 'bad' : call.status === null ? 'muted' : 'ok') }, call.error ? 'Failed' : call.status === null ? 'No response' : call.status + (HTTP_TEXT[call.status] ? ' ' + HTTP_TEXT[call.status] : '')),
+        call.error && el('div', { class: 'sub' }, call.error),
+        el('div', { class: 'fields' }, field('Duration', ms(call.ms))))),
+    el('section', { class: 'panel pad' }, el('h2', {}, 'Payload'), bodyBlock(call.requestBody, 'No request body was sent.')),
+    el('section', { class: 'panel pad' }, el('h2', {}, 'Response'), bodyBlock(call.responseBody, call.status === null ? 'No response was received.' : 'No response body was recorded.')),
+    el('section', { class: 'panel' }, el('header', {}, el('h2', {}, 'Request headers')), headersList(call.requestHeaders)),
+    el('section', { class: 'panel' }, el('header', {}, el('h2', {}, 'Response headers')), headersList(call.responseHeaders)),
+  ];
+}
+
+// ---- the run: services ----
+const SERVICE_TEXT = { running: 'Running', starting: 'Starting', restarting: 'Restarting', waiting: 'Waiting for subgraphs', stopped: 'Not started', crashed: 'Crashed', external: 'Outside go-local' };
+const TUNNEL_TEXT = { running: 'Running', starting: 'Starting', stopping: 'Stopping', restarting: 'Restarting', stopped: 'Stopped', failed: 'Stopped by itself', other: 'Other setup running', degraded: 'Port 80 missing', unknown: 'Waiting' };
+function loading(title) { return [pageHead(title, null), el('div', { class: 'panel empty' }, 'Loading…')]; }
+function recordingCell(service) {
+  if (!service.records) return el('span', { class: 'muted', title: 'Start go-local with --go-debug=gateway to record the gateway too' }, 'off · ', el('code', {}, '--go-debug=gateway'));
+  if (service.recording) {
+    const count = feed ? feed.requests.filter((r) => (r.services || [r.service]).includes(service.name)).length : 0;
+    return el('span', {}, el('span', { class: 'ok', style: 'font-weight:600' }, '● recording'), count ? [' · ', el('button', { type: 'button', class: 'linkish', onclick: () => showRequestsOf(service.name) }, plural(count, 'request', 'requests'))] : null);
+  }
+  if (service.managed) return el('span', { class: 'muted' }, service.status === 'running' ? 'not connected' : 'starts with it');
+  return el('span', { class: 'muted' }, '—');
+}
+function serviceRow(service) {
+  const busy = state.busy[service.name];
+  const status = busy || service.status;
+  let detail;
+  if (service.status === 'external') detail = el('div', { class: 'detail' }, service.owner.command + ' (pid ' + service.owner.pid + '), started outside go-local');
+  else if (service.status === 'crashed') detail = el('div', { class: 'detail bad' }, [service.exitText, service.lastLine].filter(Boolean).join(': '));
+  else {
+    const notes = [
+      service.debug ? (service.inspector ? 'debugger on 127.0.0.1:' + service.inspector : 'with the debugger') : null,
+      service.kind === 'gateway' ? "sends this run's subgraphs to this Mac" : service.kind === 'worker' ? 'worker' : null,
+    ].filter(Boolean);
+    detail = [
+      notes.length ? el('div', { class: 'detail' }, notes.join(' · ')) : null,
+      el('div', { class: 'detail mono', title: 'What go-local runs for this service' },
+        service.command ? '$ ' + service.command : service.debug ? '(runs as yarn start:debug)' : '(runs as yarn start:dev ' + service.name + ')'),
+    ];
+  }
+  const canRestart = !busy && service.status !== 'external' && state.phase.state !== 'starting' && state.plan;
+  return el('tr', {},
+    el('td', {}, el('span', { class: 'status st-' + (busy ? 'busy' : service.status) }, el('span', { class: 'dot' }), SERVICE_TEXT[status] || status)),
+    el('td', {}, el('div', { class: 'name' }, service.name), detail),
+    el('td', { class: 'mono' }, ':' + service.port),
+    el('td', {}, recordingCell(service)),
+    el('td', {}, el('div', { class: 'row-actions' },
+      button(service.status === 'crashed' || service.status === 'stopped' ? 'Start again' : 'Restart', () => act('/services/' + service.name + '/restart'), { disabled: !canRestart, small: true }),
+      button('Logs', () => go('/logs?id=' + encodeURIComponent(service.name)), { small: true }))));
+}
+function servicesPage() {
+  if (!state) return loading('Services');
+  const gateway = state.services.find((service) => service.name === 'gateway');
+  const phaseText = { preparing: 'Getting ready…', login: 'Waiting for your OpenBao login.', setup: 'Waiting for your Mac setup (Tunnel).', config: 'Waiting for the devx config.', starting: 'Starting…', failed: 'Not everything started.' }[state.phase.state];
+  const summary = gateway && gateway.status === 'running'
+    ? el('span', {}, 'Gateway on ', el('a', { href: 'http://localhost:' + gateway.port + '/graphql', target: '_blank', rel: 'noopener' }, 'localhost:' + gateway.port + '/graphql'))
+    : phaseText || 'The gateway is not answering yet.';
+  const recorded = state.recorder.services;
+  return [
+    pageHead('Services', 'The gateway and the services you named run on this Mac; every other subgraph comes from devx through the tunnel.'),
+    el('section', { class: 'panel' },
+      el('header', {}, el('h2', {}, 'On this Mac'), el('span', { class: 'note' }, summary)),
+      el('div', { class: 'scroll' }, el('table', {},
+        el('thead', {}, el('tr', {}, el('th', {}, 'Status'), el('th', {}, 'Service'), el('th', {}, 'Port'), el('th', {}, 'Requests'), el('th', {}))),
+        el('tbody', {}, state.services.map(serviceRow))))),
+    panel('From devx', 'Reached through the tunnel. To run one on this Mac, stop go-local and start it with its name, as in go-local wishlists search.', null,
+      el('div', { class: 'body' }, el('div', { class: 'names' }, state.fromDevx.length
+        ? state.fromDevx.map((name) => el('span', { class: 'tag' }, name))
+        : el('span', { class: 'muted' }, state.plan ? 'None: every subgraph runs on this Mac.' : 'Known once the devx config is read.')))),
+    panel('Recorder', null, button('Delete recorded requests', deleteRecorded, { small: true, disabled: !recorded.length, title: 'Deletes the recorded requests and console output of every service, also the saved ones' }),
+      el('div', { class: 'body' },
+        el('p', {}, 'Every request the services of this run handle is recorded with its queries, its outgoing HTTP calls and its console output marked godebug (',
+          el('code', {}, "console.log('godebug', value)"), '). Each service keeps its last 100 requests, also across restarts, in ', el('code', {}, state.recorder.dir), '.'),
+        el('p', { class: 'muted' }, state.recorder.recordsGateway ? 'The gateway is recorded too (--go-debug=gateway).' : 'The gateway is not recorded: each client request passes through it, which mostly adds noise. Start go-local with --go-debug=gateway to record it too.'),
+        recorded.length > 0 && el('div', { class: 'names' }, recorded.map((entry) =>
+          el('button', { type: 'button', class: 'btn small', title: entry.live ? 'Recording now. Show its requests.' : 'Not running; its saved requests are still listed. Show them.', onclick: () => showRequestsOf(entry.service) },
+            el('span', { class: 'dot', style: '--c:var(--' + (entry.live ? 'red' : 'gray') + ')' }), entry.service, el('span', { class: 'muted', style: 'font-weight:500' }, entry.live ? 'recording' : 'saved')))))),
+  ];
+}
+async function deleteRecorded() {
+  if (!confirm('Delete the recorded requests and console output of every service? This cannot be undone.')) return;
+  ui.logValues.clear();
+  ui.details.clear();
+  if (await act('/capture/clear')) {
+    await pollFeed(true);
+    toast('Deleted the recorded requests.');
+    render(true);
+  }
+}
+function showRequestsOf(name) {
+  ui.search.requests = name;
+  go('/requests');
+}
+
+// ---- the run: tunnel ----
+function checkItem(ok, what, text) {
+  return el('li', {}, el('span', { class: 'what' }, what), el('span', { class: ok ? 'ok' : 'warn' }, (ok ? '✓ ' : '✗ ') + text));
+}
+function tunnelPage() {
+  if (!state) return loading('Tunnel');
+  const mac = state.mac;
+  const macBody = [];
+  if (!mac) {
+    macBody.push(el('p', { class: 'muted' }, state.config.error ? 'Needs the devx config first (see above).' : 'Reading the devx config…'));
+  } else {
+    macBody.push(el('ul', { class: 'checks' },
+      checkItem(!mac.missingAddresses.length, 'Loopback addresses', mac.missingAddresses.length ? mac.missingAddresses.length + ' of ' + mac.addressCount + ' missing' : 'all ' + mac.addressCount + ' present'),
+      checkItem(mac.hostsCurrent, '/etc/hosts block', mac.hostsCurrent ? state.plan.httpHosts + ' HTTP hostnames, ' + state.plan.storeHosts + ' data stores' : 'missing or out of date'),
+      checkItem(mac.forwarder.running, 'Port-80 forwarder', mac.forwarder.running ? 'running (pid ' + mac.forwarder.pid + ')' : 'not running')));
+    if (mac.conflicts.length) {
+      macBody.push(
+        el('p', {}, mac.conflicts.length + ' line(s) in /etc/hosts send a tunnel hostname elsewhere, and macOS uses them first:'),
+        el('ul', { class: 'conflicts mono' }, mac.conflicts.map((line) => el('li', {}, 'line ' + line.line + ': ' + line.address + ' ' + line.host + ' (tunnel: ' + line.want + ')'))),
+        el('label', { class: 'check' }, el('input', { type: 'checkbox', checked: removeConflicts, onchange: (event) => { removeConflicts = event.target.checked; } }), 'Remove them during setup'));
+    }
+    for (const note of state.plan.skipped) macBody.push(el('p', { class: 'muted' }, note));
+  }
+  const needsSetup = mac && (!mac.ready || (mac.conflicts.length && removeConflicts));
+  const t = state.tunnel;
+  const busy = state.busy.tunnel;
+  const status = busy || t.status;
+  const statusClass = busy ? 'busy' : { running: 'running', starting: 'starting', failed: 'crashed', other: 'crashed', degraded: 'starting' }[t.status] || 'stopped';
+  const actions = [];
+  if (t.managed || t.status === 'starting') {
+    actions.push(button('Stop', () => act('/tunnel/stop'), { disabled: Boolean(busy), small: true }), button('Restart', () => act('/tunnel/restart'), { disabled: Boolean(busy), small: true }));
+  } else if (!['running', 'other', 'degraded'].includes(t.status)) {
+    actions.push(button('Start', () => act('/tunnel/start'), { primary: true, disabled: Boolean(busy) || !state.plan, small: true }));
+  }
+  actions.push(button('Logs', () => go('/logs?id=tunnel'), { small: true }));
+  return [
+    pageHead('Tunnel', 'Every devx subgraph URL and data store from OpenBao answers on this Mac as it is, through one mirrord agent in devx.'),
+    el('div', { class: 'grid-2' },
+      panel('Mac setup', 'once per boot', button(state.busy.mac ? 'Waiting for your password…' : 'Set up', () => act('/mac/setup', { removeConflicts }), { primary: Boolean(needsSetup), disabled: !mac || !needsSetup || Boolean(state.busy.mac), title: 'Asks for your Mac password', small: true }),
+        el('div', { class: 'body' }, macBody, el('p', { class: 'muted' }, 'macOS forgets the loopback addresses and the forwarder when it restarts; set up again then.'))),
+      el('section', { class: 'panel' },
+        el('header', {}, el('h2', {}, 'Tunnel'), el('span', { class: 'status st-' + statusClass }, el('span', { class: 'dot' }), TUNNEL_TEXT[status] || status), el('span', { class: 'spacer' }), actions),
+        el('div', { class: 'body' },
+          t.message && el('p', {}, t.message),
+          el('p', { class: 'muted' }, 'cluster-proxy.js under mirrord, with one agent pod in graphql-gateway. Your services lose devx while it is stopped.'),
+          state.plan && el('p', { class: 'muted' }, state.plan.httpHosts + ' HTTP hostnames on 127.0.80.1 · ' + state.plan.stores + ' data stores')))),
+    storesPanel(),
+    checkPanel(),
+  ];
+}
+function storesPanel() {
+  const tunnelOn = Boolean(stores && stores.tunnel);
+  const actions = [
+    button('Connect all', () => setStore('*', true), { disabled: !tunnelOn, small: true, title: tunnelOn ? null : 'Start the tunnel first' }),
+    button('Disconnect all', () => setStore('*', false), { disabled: !tunnelOn, small: true, title: tunnelOn ? null : 'Start the tunnel first' }),
+  ];
+  const note = 'Reached through the tunnel. Unfold one to see its variables and how to use a local instance instead.';
+  if (!stores) return panel('Data stores', note, actions, el('div', { class: 'empty' }, state.plan ? 'Loading…' : 'Known once the devx config is read.'));
+  const list = stores.stores.filter((store) => matchText(ui.search.tunnel, [store.target, store.local, store.kindLabel, ...store.variables.map((v) => v.key)].join(' ')));
+  const rows = list.flatMap((store) => {
+    const key = 'store:' + store.target;
+    const isOpen = ui.open.has(key);
+    const toggle = () => { if (isOpen) ui.open.delete(key); else ui.open.add(key); render(true); };
+    const overridden = store.variables.filter((v) => v.override);
+    const local = overridden.length > 0 && el('span', { class: 'tag ok', title: overridden.map((v) => v.key + ' → ' + v.override.address).join('\n') },
+      overridden.length === store.variables.length ? 'local via .env' : overridden.length + ' of ' + store.variables.length + ' via .env');
+    return [
+      el('tr', { class: 'click', onclick: toggle },
+        el('td', {}, el('div', { class: 'qrow' },
+          el('button', { type: 'button', class: 'qtoggle', 'aria-expanded': String(isOpen), title: isOpen ? 'Fold' : 'Show its variables and how to use a local one', onclick: (event) => { event.stopPropagation(); toggle(); } },
+            el('span', { class: 'chev' }, isOpen ? '▾' : '▸'), el('span', { class: 'mono' }, store.target)),
+          el('span', { class: 'tag' }, store.kindLabel))),
+        el('td', {}, el('div', { class: 'qrow' },
+          store.variables.length ? [el('span', { class: 'mono', style: 'font-size:12px' }, store.variables[0].key), store.variables.length > 1 && el('span', { class: 'muted' }, '+' + (store.variables.length - 1))] : el('span', { class: 'muted' }, '—'),
+          local)),
+        el('td', { class: 'mono' }, store.local),
+        el('td', {}, store.open === null ? el('span', { class: 'muted' }, '—') : store.connected ? store.open + ' open · ' + store.total + ' total' : store.refused ? store.refused + ' refused' : '—'),
+        el('td', { class: 'n' }, el('button', {
+          type: 'button', class: 'btn small switch', role: 'switch', 'aria-checked': String(store.connected), 'aria-label': store.target + ' connected', disabled: !tunnelOn,
+          title: tunnelOn ? null : 'Start the tunnel to connect or disconnect it',
+          onclick: (event) => { event.stopPropagation(); setStore(store.target, !store.connected); },
+        }, store.connected ? '● Connected' : '○ Disconnected'))),
+      isOpen && el('tr', { class: 'store-open' }, el('td', { colspan: '5' }, storeDetail(store))),
+    ];
+  });
+  return panel('Data stores', note, actions, rows.length ? el('div', { class: 'scroll' }, el('table', {},
+    el('thead', {}, el('tr', {}, el('th', {}, 'Data store in devx'), el('th', {}, 'Variables'), el('th', {}, 'Address on your Mac'), el('th', {}, 'Connections'), el('th', {}))),
+    el('tbody', {}, rows)))
+    : el('div', { class: 'empty' }, 'No data store matches the filter.'));
+}
+// One data store unfolded: the variables that name it, who uses them, and the .env lines that
+// would send them to a local instance instead.
+function storeDetail(store) {
+  const inRun = new Set(state.services.map((service) => service.name));
+  const users = [...new Set(store.variables.flatMap((v) => v.usedBy))].sort();
+  const runUsers = users.filter((name) => inRun.has(name));
+  const lines = [...new Set(store.variables.flatMap((v) => v.example.map(([name, value]) => name + '=' + value)))];
+  const related = [...new Set(store.variables.flatMap((v) => v.related))];
+  const varRows = store.variables.map((v) => el('tr', {},
+    el('td', { class: 'mono' }, v.key, v.portKey && el('span', { class: 'muted' }, ' + ' + v.portKey), v.database && el('span', { class: 'muted' }, ' · database ' + v.database)),
+    el('td', {}, v.usedBy.length ? el('div', { class: 'names' }, v.usedBy.map((name) => el('span', { class: inRun.has(name) ? 'tag svc' : 'tag', title: inRun.has(name) ? 'Runs on this Mac in this run' : null }, name))) : el('span', { class: 'muted' }, 'no service')),
+    el('td', { style: 'white-space:nowrap' }, v.override ? el('span', { class: 'ok', title: 'Set in .env, which wins over OpenBao' }, '.env → ' + v.override.address) : el('span', { class: 'muted' }, 'devx (OpenBao)'))));
+  const withUrl = store.variables.some((v) => !v.portKey);
+  const kindNote = {
+    postgres: withUrl && 'postgres:postgres is the Docker postgres image\'s default; use your local user and password. The database names are the ones devx uses.',
+    redis: store.variables.some((v) => v.tls) && 'devx uses TLS here (rediss://); a local Redis usually does not, so the lines use redis://.',
+    kafka: 'KAFKA_BROKERS lists the three devx brokers; one local broker replaces them all.',
+  }[store.kind];
+  return el('div', { class: 'store-detail' },
+    el('div', { class: 'sublabel' }, 'Variables that point here'),
+    el('div', { class: 'scroll' }, el('table', { class: 'vars' },
+      el('thead', {}, el('tr', {}, el('th', {}, 'Variable'), el('th', {}, 'Used by'), el('th', {}, 'Now'))),
+      el('tbody', {}, varRows))),
+    el('div', { class: 'sublabel' }, 'Use a local ' + store.kindLabel + ' instead'),
+    el('p', {}, 'Put these lines in ', el('code', {}, stores.envFile), '. Every service reads .env over OpenBao, so they win; nothing else changes.'),
+    el('div', { class: 'env-lines' }, el('pre', { class: 'box' }, lines.join('\n')), copyButton(() => lines.join('\n') + '\n', 'Copy the .env lines')),
+    kindNote && el('p', { class: 'muted' }, kindNote),
+    related.length > 0 && el('p', { class: 'muted' }, 'Its user, password and database are in ', related.map((name, index) => [index ? ', ' : '', el('code', {}, name)]), ': set the ones your local instance needs too.'),
+    el('ol', { class: 'steps' },
+      el('li', {}, 'Restart the services that use it. ', runUsers.length
+        ? button('Restart ' + runUsers.join(', '), () => restartServices(runUsers), { small: true })
+        : el('span', { class: 'muted' }, users.length ? 'None of them runs on this Mac in this run.' : 'No service uses it.')),
+      el('li', {}, 'Disconnect it here, so nothing reaches the devx copy by accident', store.connected ? '.' : el('span', { class: 'ok' }, ' (disconnected).')),
+      el('li', {}, 'To use devx again: remove or comment out those lines in .env, and restart.')));
+}
+async function restartServices(names) {
+  for (const name of names) await act('/services/' + name + '/restart');
+}
+async function setStore(target, connected) {
+  const result = await act('/stores', { target, connected });
+  if (result) { stores = result; render(true); }
+}
+async function refreshStores() {
+  const before = JSON.stringify(stores);
+  try { const res = await fetch(API + '/stores', { cache: 'no-store' }); stores = res.ok ? await res.json() : null; } catch (e) { stores = null; }
+  if (currentRoute().key === 'tunnel' && JSON.stringify(stores) !== before) render(true);
+}
+function checkPanel() {
+  const action = button(checking ? 'Checking…' : 'Run check', runCheck, { primary: true, disabled: checking || !state.plan, small: true });
+  const note = 'Calls every subgraph and data store from this Mac, through the tunnel.';
+  if (!checkResult) return panel('Check', note, action);
+  const subgraphRows = checkResult.subgraphs.map((s) => el('tr', {},
+    el('td', {}, el('span', { class: 'status st-' + (s.status === 200 ? 'running' : 'crashed') }, el('span', { class: 'dot' }), s.status ? String(s.status) : 'no answer')),
+    el('td', { class: 'mono' }, s.url)));
+  const storeRows = checkResult.stores.map((s) => el('tr', {},
+    el('td', {}, el('span', { class: 'status st-' + (s.state === 'ok' ? 'running' : s.state === 'off' ? 'stopped' : 'crashed') }, el('span', { class: 'dot' }), s.state)),
+    el('td', { class: 'mono' }, s.target),
+    el('td', { class: 'muted' }, s.state === 'off' ? 'disconnected in the tunnel' : s.result !== 'ok' ? 'devx: ' + s.result : s.resolved !== s.address ? 'resolves to ' + (s.resolved || 'nothing') + ' on this Mac, not ' + s.address : s.address)));
+  return panel('Check', note, action, el('div', { class: 'scroll' },
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Subgraph'), el('th', {}, 'URL'))), el('tbody', {}, subgraphRows)),
+    el('table', {}, el('thead', {}, el('tr', {}, el('th', {}, 'Data store'), el('th', {}, 'Target'), el('th', {}, 'Detail'))), el('tbody', {}, storeRows))));
+}
+async function runCheck() {
+  checking = true;
+  render(true);
+  const result = await act('/check');
+  checking = false;
+  if (result) checkResult = result;
+  render(true);
+}
+
+// ---- the run: logs ----
+const logIdNow = () => new URLSearchParams(location.search).get('id') || 'gateway';
+const logIds = () => (state ? (state.logIds.includes(logIdNow()) ? state.logIds : [logIdNow(), ...state.logIds]) : [logIdNow()]);
+function logsPage() {
+  const follow = el('input', { type: 'checkbox', id: 'logfollow', checked: true, onchange: (event) => { if (event.target.checked) { const pane = $('#logpane'); pane.scrollTop = pane.scrollHeight; } } });
+  const pick = (event) => {
+    history.replaceState(null, '', '/logs?id=' + encodeURIComponent(event.target.value));
+    openLogStream();
+  };
+  ui.after = openLogStream;
+  return [
+    pageHead('Logs', 'The live output of every process go-local started. Filter the lines with the box at the top.'),
+    el('div', { class: 'log-bar' },
+      el('label', { for: 'logid' }, 'Log of'),
+      el('select', { id: 'logid', onchange: pick }, logIds().map((id) => el('option', { value: id, selected: id === logIdNow() }, id))),
+      el('label', { class: 'check' }, follow, 'Follow'),
+      button('Clear view', () => $('#logpane').replaceChildren(), { small: true, title: 'Clears this view (⌘K). The log itself is kept.' })),
+    el('div', { class: 'logpane', id: 'logpane', role: 'log', 'aria-label': 'Log' }),
+  ];
+}
+function appendLog(entry) {
+  const pane = $('#logpane');
+  if (!pane) return;
+  const atBottom = pane.scrollHeight - pane.scrollTop - pane.clientHeight < 40;
+  const line = el('div', { class: 'logline ' + (entry.stream === 'err' ? 'err' : entry.stream === 'go-local' ? 'go-local' : '') }, el('time', {}, time(entry.at)), entry.line);
+  if (!matchText(ui.search.logs, entry.line)) line.hidden = true;
+  pane.append(line);
+  while (pane.childElementCount > 4000) pane.firstElementChild.remove();
+  if ($('#logfollow') && $('#logfollow').checked && atBottom) pane.scrollTop = pane.scrollHeight;
+}
+function openLogStream() {
+  if (logSource) logSource.close();
+  const pane = $('#logpane');
+  if (!pane) return;
+  pane.replaceChildren();
+  logSource = new EventSource(API + '/logs?id=' + encodeURIComponent(logIdNow()));
+  logSource.onmessage = (event) => appendLog(JSON.parse(event.data));
+  requestAnimationFrame(() => { pane.scrollTop = pane.scrollHeight; });
+}
+function filterLogLines() {
+  const pane = $('#logpane');
+  if (!pane) return;
+  for (const line of pane.children) line.hidden = !matchText(ui.search.logs, line.lastChild ? line.lastChild.textContent : line.textContent);
+}
+function updateLogPicker() {
+  const select = $('#logid');
+  if (!select || document.activeElement === select) return;
+  const ids = logIds();
+  if (select.options.length !== ids.length || [...select.options].some((option, index) => option.value !== ids[index])) {
+    select.replaceChildren(...ids.map((id) => el('option', { value: id }, id)));
+    select.value = logIdNow();
+  }
+}
+
+// ---- banners, rail ----
+function banner(kind, text, actions = []) {
+  return el('div', { class: 'banner ' + kind }, el('p', {}, text), actions.length ? el('div', { class: 'actions' }, actions) : null);
+}
+function renderBanners() {
+  if (!state) return;
+  const items = [];
+  if (state.openbao.ok === false) {
+    items.push(banner('bad', state.openbao.reason + ' go-local reads the devx addresses from OpenBao and starts the services once you are logged in. Logging in opens your browser, like yarn secrets:login.', [
+      button(state.busy['openbao-login'] ? 'Logging in…' : 'Log in to OpenBao', () => act('/openbao/login'), { primary: true, small: true }),
+      button('Check again', () => act('/reload'), { small: true }),
+    ]));
+  } else if (state.config.error) {
+    items.push(banner('bad', 'Could not read the devx config: ' + state.config.error, [button('Try again', () => act('/reload'), { small: true })]));
+  }
+  if (state.mac && !state.mac.ready && currentRoute().key !== 'tunnel') {
+    items.push(banner('warn', 'Your Mac needs its once-per-boot setup (Set up on the Tunnel page, or go-local install in a terminal). go-local starts the services as soon as it is done.', [button('Go to setup', () => go('/tunnel'), { primary: true, small: true })]));
+  }
+  if (state.phase.state === 'failed') items.push(banner('bad', 'Could not start everything: ' + state.phase.message, [button('Try again', () => act('/run/retry'), { primary: true, small: true })]));
+  if (state.tunnel.status === 'other' || state.tunnel.status === 'degraded') items.push(banner('bad', state.tunnel.message));
+  $('#banners').replaceChildren(...items);
+}
+const serviceStatusClass = (service) => (state.busy[service.name] ? 'busy' : service.status);
+function renderRail() {
+  if (!state) return;
+  $('#project').textContent = state.apiDir;
+  $('#project').title = state.apiDir;
+  $('#rail-services').replaceChildren(...state.services.map((service) => el('button', {
+    type: 'button',
+    class: 'rail-svc',
+    title: (SERVICE_TEXT[state.busy[service.name] || service.status] || service.status) + (service.recording ? ', recording. Show its requests.' : '. Show its requests.'),
+    onclick: () => showRequestsOf(service.name),
+  }, el('span', { class: 'dot st-' + serviceStatusClass(service) }), service.name, service.recording && el('span', { class: 'rec' }, 'rec'), el('span', { class: 'port' }, ':' + service.port))));
+  const earlier = state.recorder.services.filter((entry) => !state.services.some((service) => service.name === entry.service));
+  $('#rail-saved-section').hidden = !earlier.length;
+  $('#rail-saved').replaceChildren(...earlier.map((entry) => el('button', { type: 'button', class: 'rail-svc', title: entry.live ? 'Recording, outside this run. Show its requests.' : 'Not running; its saved requests are still listed. Show them.', onclick: () => showRequestsOf(entry.service) },
+    el('span', { class: 'dot', style: '--c:var(--' + (entry.live ? 'red' : 'gray') + ')' }), entry.service)));
+  const statuses = state.services.map(serviceStatusClass);
+  const servicesDot = $('#nav-services-dot');
+  servicesDot.hidden = false;
+  servicesDot.className = 'dot st-' + (statuses.includes('crashed') ? 'crashed' : statuses.some((s) => s === 'starting' || s === 'busy') ? 'starting' : statuses.every((s) => s === 'running') ? 'running' : 'stopped');
+  const tunnelStatus = state.busy.tunnel ? 'busy' : { running: 'running', starting: 'starting', degraded: 'starting', failed: 'crashed', other: 'crashed' }[state.tunnel.status] || 'stopped';
+  const tunnelDot = $('#nav-tunnel-dot');
+  tunnelDot.hidden = false;
+  tunnelDot.className = 'dot st-' + tunnelStatus;
+  const health = (label, text, cls, path) => el('a', { class: 'health', href: path, 'data-link': '' }, el('span', { class: 'dot st-' + cls }), el('b', {}, label), text);
+  $('#rail-foot').replaceChildren(
+    health('OpenBao', state.openbao.ok === null ? 'checking' : state.openbao.ok ? 'logged in' : 'login needed', state.openbao.ok === null ? 'stopped' : state.openbao.ok ? 'running' : 'crashed', '/services'),
+    health('Mac', !state.mac ? 'waiting' : state.mac.ready ? 'ready' : 'setup needed', !state.mac ? 'stopped' : state.mac.ready ? 'running' : 'starting', '/tunnel'),
+    health('Tunnel', TUNNEL_TEXT[state.busy.tunnel || state.tunnel.status] || state.tunnel.status, tunnelStatus, '/tunnel'));
+}
+function updateCounts() {
+  const items = feedItems().filter((entry) => entry.at > ui.clearedAt);
+  $('#count-requests').textContent = items.filter((entry) => entry.kind === 'request').length || '';
+  $('#count-console').textContent = items.filter((entry) => entry.kind === 'log').length || '';
+}
+
+// ---- the bar ----
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  saved.set('theme', theme);
+  const next = theme === 'dark' ? 'light' : 'dark';
+  $('#theme').innerHTML = svg(theme === 'dark' ? 'sun' : 'moon');
+  $('#theme').title = 'Switch to the ' + next + ' theme';
+  $('#theme').setAttribute('aria-label', 'Switch to the ' + next + ' theme');
+}
+function setOffline(source, value) {
+  ui.offline[source] = value;
+  $('#offline').hidden = !(ui.offline.events || ui.offline.feed);
+  showLive();
+}
+function showLive() {
+  const node = $('#live');
+  const offline = (ui.offline.events || ui.offline.feed) && !ui.paused;
+  node.setAttribute('aria-pressed', String(ui.paused));
+  node.classList.toggle('offline', offline);
+  $('#liveLabel').textContent = ui.paused ? 'Paused' : offline ? 'Offline' : 'Live';
+  node.title = ui.paused ? 'Updates are paused. Click to resume.' : offline ? 'go-local is not answering. The page catches up by itself.' : 'Updating as it happens. Click to pause.';
+}
+
+// ---- routing ----
+const ROUTES = [
+  { re: /^\/(requests)?$/, key: 'requests', page: requestsPage, live: true, search: 'Filter by service, operation, URL or status (-word leaves one out)' },
+  { re: /^\/requests\/([\w.-]+-\d+)$/, key: 'request', nav: 'requests', page: requestPage, searchKey: 'detail', search: 'Filter statements and console output' },
+  { re: /^\/queries\/([\w.-]+-\d+)$/, key: 'query', nav: 'requests', page: queryPage, search: null },
+  { re: /^\/http\/([\w.-]+-\d+)$/, key: 'http', nav: 'requests', page: httpEntryPage, search: null },
+  { re: /^\/compare\/([\w.-]+-\d+)\/([\w.-]+-\d+)$/, key: 'compare', nav: 'requests', page: comparePage, searchKey: 'detail', search: 'Filter statements' },
+  { re: /^\/console$/, key: 'console', page: consolePage, live: true, search: 'Filter by service, level, text, file or operation' },
+  { re: /^\/services$/, key: 'services', page: servicesPage, fromState: true, search: null },
+  { re: /^\/tunnel$/, key: 'tunnel', page: tunnelPage, fromState: true, search: 'Filter data stores' },
+  { re: /^\/logs$/, key: 'logs', page: logsPage, search: 'Filter lines' },
+];
+// Requests is the first page; an unknown address (an old /feed link) opens it too.
+const currentRoute = () => ROUTES.find((route) => route.re.test(location.pathname)) || ROUTES[0];
+const searchKeyOf = (route) => route.searchKey || route.key;
+function syncChrome(route) {
+  const nav = route.nav || route.key;
+  for (const a of document.querySelectorAll('[data-nav]')) {
+    if (a.dataset.nav === nav) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  const input = $('#search');
+  input.disabled = !route.search;
+  input.placeholder = route.search || 'Nothing to filter here';
+  if (document.activeElement !== input || input.disabled) input.value = ui.search[searchKeyOf(route)] || '';
+}
+let renderToken = 0;
+async function render(soft) {
+  const token = ++renderToken;
+  const route = currentRoute();
+  const match = location.pathname.match(route.re) || [];
+  syncChrome(route);
+  renderBanners();
+  if (route.key !== 'logs' && logSource) { logSource.close(); logSource = null; }
+  ui.after = null;
+  let nodes;
+  try {
+    nodes = await route.page(...match.slice(1), soft);
+  } catch (error) {
+    // During a restart an automatic refresh keeps what is on screen instead of blanking it.
+    if (soft && $('#view').childElementCount) return;
+    nodes = [pageHead('Not answering', 'go-local did not answer. Is it still running in your terminal? This page loads by itself when it is back.')];
+  }
+  if (token !== renderToken || nodes === null) return;
+  ui.signature = nodes.signature || null;
+  const scroll = window.scrollY;
+  $('#view').replaceChildren(...flat(nodes));
+  if (soft) window.scrollTo(0, scroll);
+  const after = ui.after;
+  ui.after = null;
+  if (after) after();
+}
+function go(path) {
+  if (path !== location.pathname + location.search) {
+    history.pushState(null, '', path);
+    ui.open.clear();
+    ui.pick.clear();
+    ui.shown = null;
+    ui.search.detail = '';
+    ui.signature = null;
+  }
+  render(false);
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', (event) => {
+  const a = event.target.closest && event.target.closest('a[data-link]');
+  if (!a || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  go(a.getAttribute('href'));
+});
+window.addEventListener('popstate', () => { ui.signature = null; render(false); });
+
+// ---- the bar's controls ----
+$('#search').addEventListener('input', () => {
+  const route = currentRoute();
+  ui.search[searchKeyOf(route)] = $('#search').value;
+  if (route.key === 'logs') filterLogLines();
+  else render(true);
+});
+$('#live').addEventListener('click', () => {
+  ui.paused = !ui.paused;
+  showLive();
+  if (!ui.paused) pollFeed();
+});
+$('#clearScreen').addEventListener('click', clearScreen);
+$('#theme').addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+document.addEventListener('keydown', (event) => {
+  const active = document.activeElement;
+  const typing = active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable);
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); clearScreen(); return; }
+  if (event.key === '/' && !typing && !$('#search').disabled) { event.preventDefault(); $('#search').focus(); $('#search').select(); return; }
+  if (event.key === 'Escape' && active === $('#search')) {
+    if ($('#search').value) { $('#search').value = ''; $('#search').dispatchEvent(new Event('input')); } else $('#search').blur();
+  }
+});
+
+// ---- updates ----
+let polling = null;
+function pollFeed(force) {
+  if (ui.paused && !force) return Promise.resolve();
+  if (polling) return polling;
+  polling = (async () => {
+    try {
+      const res = await fetch(API + '/feed', { cache: 'no-store' });
+      if (!res.ok) throw new Error(res.statusText);
+      feed = await res.json();
+      setOffline('feed', false);
+    } catch (e) {
+      setOffline('feed', true);
+      return;
+    }
+    updateCounts();
+    if (force) return;
+    const route = currentRoute();
+    if (route.live) render(true);
+    else if (route.key === 'request') refreshShownRequest();
+  })().finally(() => { polling = null; });
+  return polling;
+}
+setInterval(() => pollFeed(), 1500);
+setInterval(() => { if (currentRoute().key === 'tunnel') refreshStores(); }, 2500);
+
+const events = new EventSource(API + '/events');
+events.addEventListener('state', (event) => {
+  const first = !state;
+  state = JSON.parse(event.data);
+  setOffline('events', false);
+  renderRail();
+  renderBanners();
+  const route = currentRoute();
+  if (route.fromState || first) render(true);
+  else if (route.key === 'logs') updateLogPicker();
+});
+events.onerror = () => setOffline('events', true);
+
+$('#mark').innerHTML = svg('mark');
+$('#searchIcon').replaceWith(icon('search'));
+$('#clearIcon').replaceWith(icon('clear'));
+for (const holder of document.querySelectorAll('[data-icon]')) holder.replaceWith(icon(holder.dataset.icon));
+applyTheme(document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
+showLive();
+render(false);
+if (currentRoute().key === 'tunnel') refreshStores();
+</script>
+</body>
+</html>
