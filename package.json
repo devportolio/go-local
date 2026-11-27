@@ -1,6 +1,6 @@
 {
   "name": "@gowish/go-local",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "go-local: run gowish-api-v2's services on your Mac against devx from one page: the services you name, a tunnel for every other subgraph and data store, logs, and every request with its queries, HTTP calls and console output",
   "license": "UNLICENSED",
   "repository": {

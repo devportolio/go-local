@@ -14,6 +14,7 @@ go-local --exclude=wishlists  # wishlists is yours to start (yarn start:debug); 
 go-local wishlists --go-debug=gateway   # record the gateway's requests too
 go-local                      # the gateway only; every subgraph from devx
 go-local --port=4800 search   # the page on another port (default 4700)
+go-local --lan search         # the page on your network too, at http://<this Mac's IP>:4700
 ```
 
 ![go-local's Requests page: the requests of a run with their queries, repeats, writes, HTTP calls and duration](docs/requests.png)
@@ -21,6 +22,12 @@ go-local --port=4800 search   # the page on another port (default 4700)
 Separate the names with spaces (`wishlists|search` would pipe into a command called `search`).
 Any app with a default port (below) or a `<NAME>_SERVICE_PORT` in `.env` can be named, workers too. go-local prints the
 page's link; Cmd-click it. Ctrl-C stops go-local and everything it started.
+
+**On your network.** By default only this Mac can open the page. With `--lan`, go-local prints
+the page's address on your network under the local one (`On your network: http://192.168.…:4700`),
+and other devices on that network can open it. Anyone on that network can then see the recorded
+requests and use the page's buttons, so leave it off on networks you don't trust. The first time,
+macOS may ask whether node may accept incoming connections: allow it.
 
 The terminal output is coloured: the link in cyan, service names in bold, done in green, what
 waits for you (Mac setup, OpenBao login) in yellow, errors in red. Colours are off when the output
