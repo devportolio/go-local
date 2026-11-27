@@ -9,13 +9,12 @@
 //   go-local --exclude=wishlists  # wishlists is yours to start; go-local prints the command
 //   go-local                      # gateway here, every subgraph from devx
 //   go-local --port=4800 search   # the page on another port (default 4700)
-//   go-local --lan search         # the page on your network too (http://<this Mac's IP>:4700)
 //
 // The page shows the run, the tunnel, the logs, and every request the services handle with its
 // queries, HTTP calls and console output. Ctrl-C stops go-local and everything it started.
 const { findApiDir, loadServices } = require('../lib/project.cjs');
 
-const USAGE = `Usage: go-local [--port=4700] [--lan] [--debug=service,...] [--exclude=service,...] [--go-debug=gateway] [service ...]
+const USAGE = `Usage: go-local [--port=4700] [--debug=service,...] [--exclude=service,...] [--go-debug=gateway] [service ...]
        go-local install     install or set up what go-local needs (asks first)
        go-local uninstall   remove go-local's setup from this Mac (asks first)
 Run it from your gowish-api-v2 folder. The gateway and the services you name run on this Mac;
@@ -26,8 +25,6 @@ go-local prints the command (yarn start:debug with go-local's port and recorder)
 gateway once they answer.
 Every service of the run except the gateway has its requests recorded (queries, HTTP calls,
 console.log('godebug', ...)); --go-debug=gateway records the gateway too.
---lan: the page answers on this Mac's network address too, so other devices on the network can
-open it (anyone on that network can then use it). Without it, only this Mac can.
 Ctrl-C stops go-local and everything it started.
 Example: go-local search --debug=wishlists`;
 
@@ -52,7 +49,6 @@ if (command === 'install' || command === 'uninstall') {
 }
 
 let port = 4700;
-let lan = false;
 const names = [];
 const debugNames = [];
 const excludeNames = [];
@@ -63,8 +59,6 @@ for (const arg of process.argv.slice(2)) {
     process.exit(0);
   } else if (/^--port=\d+$/.test(arg)) {
     port = Number(arg.slice('--port='.length));
-  } else if (arg === '--lan') {
-    lan = true;
   } else if (arg.startsWith('--debug=')) {
     const list = arg.slice('--debug='.length).split(',').filter(Boolean);
     if (!list.length) {
@@ -121,9 +115,9 @@ if (unknown.length) {
 }
 
 const { App } = require('../lib/app.cjs');
-const { createServer, lanAddresses } = require('../lib/server.cjs');
+const { createServer } = require('../lib/server.cjs');
 const app = new App({ apiDir, port, names, debugNames, excludeNames, goDebugExtra });
-const server = createServer(app, { lan });
+const server = createServer(app);
 const url = `http://127.0.0.1:${port}`;
 
 server.on('error', (error) => {
@@ -135,18 +129,10 @@ server.on('error', (error) => {
   process.exit(1);
 });
 
-server.listen(port, lan ? '0.0.0.0' : '127.0.0.1', () => {
+server.listen(port, '127.0.0.1', () => {
   const list = (items) => items.map((name) => c.bold(name)).join(', ');
   console.log('');
   console.log(`  ${c.green('go-local is running at')} ${c.link(url)}`);
-  if (!lan) {
-    console.log(c.dim('  On your network: add --lan to open the page there'));
-  } else {
-    const addresses = lanAddresses();
-    if (!addresses.length) console.log(`  ${c.green('On your network:')} ${c.yellow('this Mac has no network address right now')}`);
-    // Padded so the links line up under the one above.
-    for (const ip of addresses) console.log(`  ${c.green('On your network:'.padEnd('go-local is running at'.length))} ${c.link(`http://${ip}:${port}`)}`);
-  }
   console.log(`  On this Mac: ${list(app.runNames)}. ${c.dim('Every other subgraph comes from devx.')}`);
   if (debugNames.length) {
     console.log(`  With the debugger: ${list(debugNames)} ${c.dim('(ports from 9229; go-local prints each one when it starts)')}`);
